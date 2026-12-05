@@ -131,8 +131,10 @@ details p{margin:0 0 8px;break-inside:avoid}
  main{padding:4px 8px 6px;gap:4px}#game{gap:4px!important}
  .side{padding:3px 8px;gap:6px;border-radius:10px}
  .who{font-size:15px}.who small{font-size:11px}.pts{font-size:22px}.pts small{font-size:11px}
- .caps{gap:2px 8px;min-height:calc(var(--cb)*.75*1.576*2 + 16px)}
- .opps.n2 .caps{min-height:calc(var(--cb)*.62*1.576*2 + 16px)}.grp{gap:1px}.grp em{font-size:10px}
+ .caps{gap:2px 8px;min-height:calc(var(--cb)*.75*1.576 + 14px)}
+ .opps.n2 .caps{min-height:calc(var(--cb)*.62*1.576 + 14px)}
+ .obox{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:4px 12px}
+ .obox .caps{margin-left:auto}.grp{gap:1px}.grp em{font-size:10px}
  .table{padding:4px 8px;gap:4px 10px;min-height:0;border-radius:12px}
  .floor{gap:4px 10px}.deck{font-size:12px}
  .msg{font-size:13px;min-height:18px}
@@ -204,7 +206,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='20';
+const VER='21';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -350,7 +352,7 @@ function sideH(p,withHand){
  const turn=S.phase=='play'&&S.turn==p;
  return `<section class="side${turn?' turn':''}" data-p="${p}"><div class="who">${esc(nm(p))}${p==S.starter?' (선)':''}<small>${tags}</small></div>
   ${withHand?`<div class="mybox"><div class="hand" id="hand"></div><div class="caps">${capsH(S.cap[p],p)}</div></div>`
-   :`<div><div class="ohand">${S.hand[p].map(()=>'<div class="back"></div>').join('')}</div><div class="caps">${capsH(S.cap[p],p)}</div></div>`}
+   :`<div class="obox"><div class="ohand">${S.hand[p].map(()=>'<div class="back"></div>').join('')}</div><div class="caps">${capsH(S.cap[p],p)}</div></div>`}
   <div class="pts">${score(S.cap[p],p).s}<small>점</small></div></section>`;
 }
 /* ---------- 패 움직임: 다시 그리기 전 자리를 기억했다가 새 자리로 미끄러지게 ---------- */
