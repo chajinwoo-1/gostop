@@ -170,7 +170,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='9';
+const VER='10';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -290,10 +290,21 @@ function capsH(cs){
  // 광 왼쪽, 열끗 가운데 위, 띠 가운데 아래, 피 오른쪽. 5장씩 한 줄, 새 줄은 위로 쌓임
  return [['g','광'],['y','열끗'],['t','띠'],['p','피']].map(([k,n])=>{
   const a=cs.map(real).filter(c=>c&&c.k==k),rows=[];
-  // 한 줄에 5장(피는 쌍피·서비스를 2장으로 쳐서 5장 값)씩, 넘치면 윗줄로
-  let row=[],sum=0;
-  for(const c of a){const w=k=='p'?c.pv:1;if(row.length&&sum+w>5){rows.push(row);row=[];sum=0}row.push(c);sum+=w}
-  if(row.length)rows.push(row);
+  if(k!=='p'){for(let i=0;i<a.length;i+=5)rows.push(a.slice(i,i+5))}
+  else{
+   // 피는 한 줄을 피 값 5로 맞춤: 2피+2피+피, 2피+피+피+피, 피×5. 남는 건 맨 윗줄로
+   const two=a.filter(c=>c.pv>=2),one=a.filter(c=>c.pv<2);
+   while(two.length||one.length){
+    if(two.length>=2&&one.length>=1)rows.push([two.shift(),two.shift(),one.shift()]);
+    else if(two.length>=1&&one.length>=3)rows.push([two.shift(),...one.splice(0,3)]);
+    else if(!two.length&&one.length>=5)rows.push(one.splice(0,5));
+    else{rows.push([...two.splice(0),...one.splice(0)]);break}
+   }
+   // 남은 게 한 줄 값 5를 넘으면(2피만 여러 장 등) 다시 나눔
+   const last=rows.pop()||[];let row=[],sum=0;
+   for(const c of last){if(row.length&&sum+c.pv>5){rows.push(row);row=[];sum=0}row.push(c);sum+=c.pv}
+   if(row.length)rows.push(row);
+  }
   const cnt=k=='p'?a.reduce((s,c)=>s+c.pv,0):a.length;
   return `<div class="grp g-${k}">${a.length?`<em>${n} ${cnt}</em>`:''}${rows.map(r=>`<div class="crow">${r.map(c=>cardH(c)).join('')}</div>`).join('')}</div>`;
  }).join('');
