@@ -169,7 +169,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='13';
+const VER='14';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -318,13 +318,16 @@ function sideH(p,withHand){
 /* ---------- 패 움직임: 다시 그리기 전 자리를 기억했다가 새 자리로 미끄러지게 ---------- */
 function snapshot(){
  const cards=new Map(),oh={};
- document.querySelectorAll('#game .card[data-id]').forEach(e=>{const r=e.getBoundingClientRect();if(r.width)cards.set(e.dataset.id,{r,cap:!!e.closest('.caps'),owner:e.closest('.caps')&&e.closest('.side[data-p]')?.dataset.p})});
+ document.querySelectorAll('#game .card[data-id]').forEach(e=>{
+  // 아직 시작 못 한 움직임(화면이 가려졌거나 느릴 때)은 끝난 자리로 정리해서 겹쳐 쌓이지 않게
+  e.getAnimations().forEach(a=>{if(!a.currentTime||document.hidden)a.finish()});
+  const r=e.getBoundingClientRect();if(r.width)cards.set(e.dataset.id,{r,cap:!!e.closest('.caps'),owner:e.closest('.caps')&&e.closest('.side[data-p]')?.dataset.p})});
  document.querySelectorAll('#opps .side[data-p]').forEach(s=>{const h=s.querySelector('.ohand .back:last-child')||s.querySelector('.ohand');if(h)oh[s.dataset.p]=h.getBoundingClientRect()});
  const d=$('deckB').getBoundingClientRect();
  return{cards,oh,deck:d.width?d:null};
 }
 function animateCards(snap){
- if(!snap)return;
+ if(!snap||document.hidden)return;
  const fresh=S.hn!==lastHn;lastHn=S.hn;
  if(fresh){ // 새 판: 더미에서 패를 나눠 주듯
   const D=$('deckB').getBoundingClientRect();if(!D.width)return;let i=0;
