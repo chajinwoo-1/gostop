@@ -48,8 +48,8 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .who small{display:block;font:700 13px "Noto Sans KR";opacity:.85}
 .pts{font:400 30px "Black Han Sans";color:var(--gold);text-align:center;line-height:1}
 .pts small{display:block;font:700 13px "Noto Sans KR";color:var(--ink);opacity:.85}
-.caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"g y p" "g t p";gap:6px 12px;align-items:end;min-height:calc(var(--cw)*.75*1.6)}
-.g-g{grid-area:g;justify-self:start}.g-y{grid-area:y;justify-self:center}.g-t{grid-area:t;justify-self:center}.g-p{grid-area:p;justify-self:end}
+.caps{display:grid;grid-template-columns:auto auto auto;grid-template-areas:"g y p" "g t p";justify-content:center;gap:6px 14px;align-items:end;min-height:calc(var(--cw)*.75*1.6)}
+.g-g{grid-area:g}.g-y{grid-area:y}.g-t{grid-area:t}.g-p{grid-area:p}
 .grp{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:3px;--cw:calc(clamp(34px,6.2vw,58px)*.75)}
 .crow{display:flex}
 .crow .card{margin-left:calc(var(--cw)*-.5)}
@@ -163,7 +163,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='7';
+const VER='8';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -283,7 +283,10 @@ function capsH(cs){
  // 광 왼쪽, 열끗 가운데 위, 띠 가운데 아래, 피 오른쪽. 5장씩 한 줄, 새 줄은 위로 쌓임
  return [['g','광'],['y','열끗'],['t','띠'],['p','피']].map(([k,n])=>{
   const a=cs.map(real).filter(c=>c&&c.k==k),rows=[];
-  for(let i=0;i<a.length;i+=5)rows.push(a.slice(i,i+5));
+  // 한 줄에 5장(피는 쌍피·서비스를 2장으로 쳐서 5장 값)씩, 넘치면 윗줄로
+  let row=[],sum=0;
+  for(const c of a){const w=k=='p'?c.pv:1;if(row.length&&sum+w>5){rows.push(row);row=[];sum=0}row.push(c);sum+=w}
+  if(row.length)rows.push(row);
   const cnt=k=='p'?a.reduce((s,c)=>s+c.pv,0):a.length;
   return `<div class="grp g-${k}">${a.length?`<em>${n} ${cnt}</em>`:''}${rows.map(r=>`<div class="crow">${r.map(c=>cardH(c)).join('')}</div>`).join('')}</div>`;
  }).join('');
