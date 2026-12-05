@@ -74,6 +74,10 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .msg{grid-column:1/-1;text-align:center;font-weight:700;min-height:24px;font-size:15px}
 .watch{text-align:center;font:400 22px "Black Han Sans";padding:14px;color:var(--gold)}
 .hand{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px 0 2px}
+/* 내 칸: 손패 왼쪽, 먹은 패 오른쪽 */
+.mybox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 18px;align-items:end}
+.mybox .hand{justify-content:flex-start;align-self:end}
+@media(max-width:900px){.mybox{grid-template-columns:minmax(0,1fr)}.mybox .caps{order:-1;justify-content:end}}
 .hand .card{cursor:pointer;transition:transform .15s}
 .hand .card.hit{box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.4);transform:translateY(-6px)}
 .hand .card:hover,.hand .card:focus-visible{transform:translateY(-12px);outline:none}
@@ -169,7 +173,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='14';
+const VER='15';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -312,7 +316,8 @@ function sideH(p,withHand){
  const tags=[S.go[p]?S.go[p]+'고':'',S.shake[p]?'흔듦×'+2**S.shake[p]:'',won(S.pl[p].money),S.pl[p].ai?'컴퓨터':S.pl[p].on===false?'연결 끊김':''].filter(Boolean).join(' · ');
  const turn=S.phase=='play'&&S.turn==p;
  return `<section class="side${turn?' turn':''}" data-p="${p}"><div class="who">${esc(nm(p))}${p==S.starter?' (선)':''}<small>${tags}</small></div>
-  <div>${withHand?'':`<div class="ohand">${S.hand[p].map(()=>'<div class="back"></div>').join('')}</div>`}<div class="caps">${capsH(S.cap[p])}</div>${withHand?`<div class="hand" id="hand"></div>`:''}</div>
+  ${withHand?`<div class="mybox"><div class="hand" id="hand"></div><div class="caps">${capsH(S.cap[p])}</div></div>`
+   :`<div><div class="ohand">${S.hand[p].map(()=>'<div class="back"></div>').join('')}</div><div class="caps">${capsH(S.cap[p])}</div></div>`}
   <div class="pts">${score(S.cap[p]).s}<small>점</small></div></section>`;
 }
 /* ---------- 패 움직임: 다시 그리기 전 자리를 기억했다가 새 자리로 미끄러지게 ---------- */
@@ -360,8 +365,9 @@ function animateCards(snap){
        {transform:'none',boxShadow:'0 0 0 0 rgba(242,193,78,0)'}];
    dur=820;
   }else{
-   kf=[{transform:T(dx,dy,s)},{transform:T(dx*.15,dy*.15-(kind=='play'?18:6),1.08),offset:.7},{transform:'none'}];
-   dur=Math.min(620,300+dist*.45);
+   const toCap=!!e.closest('.caps')&&!was?.cap; // 바닥에서 먹은 패 자리로: 천천히
+   kf=[{transform:T(dx,dy,s)},{transform:T(dx*.15,dy*.15-(kind=='play'||toCap?18:6),toCap?1.12:1.08),offset:.7},{transform:'none'}];
+   dur=toCap?Math.min(1150,700+dist*.6):Math.min(620,300+dist*.45);
   }
   e.style.zIndex=steal?40:30;
   const a=e.animate(kf,{duration:dur,easing:'cubic-bezier(.22,.8,.3,1)'});
@@ -548,7 +554,7 @@ async function scoreCheck(p){
  return false;
 }
 async function doTurn(p,card){
- S.busy=true;S.hi=[];S.mv=card.dummy?null:{id:card.id,p};S.fl=null;const H=S.hand[p],ev=[];
+ S.busy=true;S.hi=[];const cap0=S.cap[p].length;S.mv=card.dummy?null:{id:card.id,p};S.fl=null;const H=S.hand[p],ev=[];
  if(card.x=='bonus'){ // 서비스 패: 먹고 피 뺏고, 한 장 받아 한 번 더
   rm(H,card);S.cap[p].push(card);S.hi=[card.id];fx('서비스!');ev.push('서비스');steal(p,ev);
   const nx=S.deck.pop();if(nx)H.push(nx);
@@ -589,7 +595,8 @@ async function doTurn(p,card){
  }
  if(!S.floor.length&&S.deck.length){fx('싹쓸이!');ev.push('싹쓸이');steal(p,ev)}
  S.msg=nm(p)+(ev.length?': '+ev.join(' · '):'님이 쳤어요.');sync();
- if(ev.some(x=>x.endsWith('장 뺏기')))await sleep(850); // 피 뺏기 움직임 보여 주기
+ // 먹은 패·피 뺏기 움직임이 끝날 때까지 잠깐
+ if(ev.some(x=>x.endsWith('장 뺏기')))await sleep(950);else if(S.cap[p].length>cap0)await sleep(900);
  if(await scoreCheck(p))return;
  if(S.seats.every(i=>!S.hand[i].length))return finish(-1);
  S.turn=nextTurn(p);S.busy=false;sync();kick();
