@@ -48,11 +48,13 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .who small{display:block;font:700 13px "Noto Sans KR";opacity:.85}
 .pts{font:400 30px "Black Han Sans";color:var(--gold);text-align:center;line-height:1}
 .pts small{display:block;font:700 13px "Noto Sans KR";color:var(--ink);opacity:.85}
-.caps{display:flex;flex-wrap:wrap;gap:4px 14px;min-height:calc(var(--cw)*.75*1.6)}
-.grp{display:flex;align-items:flex-end}
-.grp .card{--cw:calc(clamp(34px,6.2vw,58px)*.75);margin-left:calc(var(--cw)*-.55)}
-.grp .card:first-child{margin-left:0}
-.grp em{font:700 13px "Noto Sans KR";font-style:normal;align-self:flex-start;margin-right:4px;opacity:.9;writing-mode:vertical-rl}
+.caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"g y p" "g t p";gap:6px 12px;align-items:end;min-height:calc(var(--cw)*.75*1.6)}
+.g-g{grid-area:g;justify-self:start}.g-y{grid-area:y;justify-self:center}.g-t{grid-area:t;justify-self:center}.g-p{grid-area:p;justify-self:end}
+.grp{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:3px;--cw:calc(clamp(34px,6.2vw,58px)*.75)}
+.crow{display:flex}
+.crow .card{margin-left:calc(var(--cw)*-.5)}
+.crow .card:first-child{margin-left:0}
+.grp em{font:700 12px/1.2 "Noto Sans KR";font-style:normal;opacity:.85;white-space:nowrap}
 .ohand{display:flex;justify-content:center;--cw:calc(clamp(34px,6.2vw,58px)*.6)}
 .ohand .back{margin-left:calc(var(--cw)*-.6)}.ohand .back:first-child{margin-left:0}
 .table{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:14px 10px;border:2px dashed rgba(255,255,255,.18);border-radius:18px;min-height:calc(var(--cw)*1.6*2 + 60px)}
@@ -99,7 +101,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 .ver{opacity:.6;font-size:13px}
 .card .face.svc{background:linear-gradient(160deg,#ffe28a,#e0a21b);border:calc(var(--cw)*.06) solid var(--red);border-radius:inherit;display:grid;place-content:center;text-align:center;color:#7d1019;font:400 calc(var(--cw)*.24)/1.1 "Black Han Sans",sans-serif;font-style:normal}
 .card .face.svc span{font-size:calc(var(--cw)*.36)}
-@media(max-width:600px){h1{font-size:26px}.side{grid-template-columns:minmax(0,1fr) auto}.side .who{grid-column:1/-1;max-width:none;display:flex;gap:8px;justify-content:center;align-items:baseline}.table{grid-template-columns:minmax(0,1fr)}.deck{display:flex;gap:10px;align-items:center;justify-content:center}.grp em{display:none}.code{font-size:40px}}
+@media(max-width:600px){h1{font-size:26px}.side{grid-template-columns:minmax(0,1fr) auto}.side .who{grid-column:1/-1;max-width:none;display:flex;gap:8px;justify-content:center;align-items:baseline}.table{grid-template-columns:minmax(0,1fr)}.deck{display:flex;gap:10px;align-items:center;justify-content:center}.code{font-size:40px}}
 </style>
 </head>
 <body>
@@ -161,7 +163,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='5';
+const VER='6';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -278,7 +280,13 @@ const link=()=>location.origin+location.pathname+'?room='+code;
 
 /* ---------- 화면 ---------- */
 function capsH(cs){
- return [['g','광'],['y','열끗'],['t','띠'],['p','피']].map(([k,n])=>{const a=cs.map(real).filter(c=>c&&c.k==k);return a.length?`<div class="grp"><em>${n}</em>${a.map(c=>cardH(c)).join('')}</div>`:''}).join('');
+ // 광 왼쪽, 열끗 가운데 위, 띠 가운데 아래, 피 오른쪽. 5장씩 한 줄, 새 줄은 위로 쌓임
+ return [['g','광'],['y','열끗'],['t','띠'],['p','피']].map(([k,n])=>{
+  const a=cs.map(real).filter(c=>c&&c.k==k),rows=[];
+  for(let i=0;i<a.length;i+=5)rows.push(a.slice(i,i+5));
+  const cnt=k=='p'?a.reduce((s,c)=>s+c.pv,0):a.length;
+  return `<div class="grp g-${k}">${a.length?`<em>${n} ${cnt}</em>`:''}${rows.map(r=>`<div class="crow">${r.map(c=>cardH(c)).join('')}</div>`).join('')}</div>`;
+ }).join('');
 }
 function sideH(p,withHand){
  const tags=[S.go[p]?S.go[p]+'고':'',S.shake[p]?'흔듦×'+2**S.shake[p]:'',won(S.pl[p].money),S.pl[p].ai?'컴퓨터':S.pl[p].on===false?'연결 끊김':''].filter(Boolean).join(' · ');
