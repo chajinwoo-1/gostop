@@ -97,6 +97,8 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 details div{columns:2 260px;font-size:15px;background:rgba(0,0,0,.2);padding:12px 16px;border-radius:12px}
 details p{margin:0 0 8px;break-inside:avoid}
 .ver{opacity:.6;font-size:13px}
+.card .face.svc{background:linear-gradient(160deg,#ffe28a,#e0a21b);border:calc(var(--cw)*.06) solid var(--red);border-radius:inherit;display:grid;place-content:center;text-align:center;color:#7d1019;font:400 calc(var(--cw)*.24)/1.1 "Black Han Sans",sans-serif;font-style:normal}
+.card .face.svc span{font-size:calc(var(--cw)*.36)}
 @media(max-width:600px){h1{font-size:26px}.side{grid-template-columns:minmax(0,1fr) auto}.side .who{grid-column:1/-1;max-width:none;display:flex;gap:8px;justify-content:center;align-items:baseline}.table{grid-template-columns:minmax(0,1fr)}.deck{display:flex;gap:10px;align-items:center;justify-content:center}.grp em{display:none}.code{font-size:40px}}
 </style>
 </head>
@@ -106,6 +108,7 @@ details p{margin:0 0 8px;break-inside:avoid}
  <span class="stat" id="rinfo"></span>
  <span class="sp"></span>
  <span class="ver" id="verlbl"></span>
+ <button class="ghost" id="sndB" aria-pressed="true">소리 켬</button>
  <button class="ghost hide" id="leave">나가기</button>
 </header>
 <main>
@@ -147,7 +150,8 @@ details p{margin:0 0 8px;break-inside:avoid}
   <p><b>열끗</b> — 5장 1점, 한 장마다 +1. 고도리(2·4·8월 새) 5점. 9월 국진은 쌍피로도 셉니다(유리한 쪽 자동).</p>
   <p><b>띠</b> — 5장 1점, 한 장마다 +1. 홍단·청단·초단 각 3점.</p>
   <p><b>피</b> — 10장 1점, 한 장마다 +1. 쌍피는 2장.</p>
-  <p><b>특수</b> — 쪽·따닥·싹쓸이·뻑 먹기·폭탄은 다른 사람 모두에게서 피 1장씩. 뻑은 석 장이 바닥에 묶입니다.</p>
+  <p><b>특수</b> — 쪽·따닥·싹쓸이·뻑 먹기·폭탄은 다른 사람 모두에게서 피 1장씩. 뻑은 석 장이 바닥에 묶이고, 내가 싼 뻑을 내가 먹으면 자뻑이라 피 2장씩 뺏어 옵니다.</p>
+  <p><b>서비스 패</b> — 3장(2피 둘, 3피 하나). 손에서 내면 먹고 피 1장씩 뺏은 뒤 더미에서 한 장 받아 한 번 더 칩니다. 더미에서 뒤집혀도 먹고 피 1장씩 뺏은 뒤 한 장 더 뒤집어요. 처음 바닥에 깔리면 선이 가져갑니다.</p>
   <p><b>고</b> — 1고 +1, 2고 +2, 3고부터 ×2씩. 고 하고 지면 고박: 맞고는 ×2, 3명이면 진 사람 몫을 혼자 냅니다.</p>
   <p><b>배수</b> — 흔들기·폭탄 ×2, 피박 ×2(맞고 피 7장 이하, 3명 5장 이하), 광박(광 0장) ×2, 멍박(이긴 사람 열끗 7장↑) ×2. 나가리 뒤 판은 ×2. 1점 = 100원.</p>
  </div>
@@ -157,7 +161,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='3';
+const VER='4';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -166,8 +170,9 @@ const DEF=[null,
  [['y'],['t','cheong'],['p'],['p']],[['g'],['p','ss'],['p'],['p']],[['g','bi'],['y'],['t'],['p','ss']]];
 const ALL=[];
 DEF.forEach((d,m)=>d&&d.forEach(([k,x],i)=>ALL.push({id:ALL.length,m,k,x:x||'',i,pv:k=='p'?(x=='ss'?2:1):0})));
+[2,2,3].forEach((pv,i)=>ALL.push({id:ALL.length,m:13,k:'p',x:'bonus',i,pv}));// 서비스 패
 const NAME={g:'광',y:'열끗',t:'띠',p:'피'};
-const label=c=>c.pv==2?'쌍피':NAME[c.k];
+const label=c=>c.x=='bonus'?`서비스 ${c.pv}피`:c.pv==2?'쌍피':NAME[c.k];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -182,14 +187,16 @@ const cleanName=n=>String(n||'').trim().slice(0,10)||'이름 없음';
 /* ---------- 화투 그림: hwatu.webp (8칸×6줄, 1월부터 두 달씩 한 줄) ---------- */
 const SX=[1,67,133,198,263,330,396,462],SY=[1,99,198,296,395,494],CW=59,CH=93,IW=522,IH=588;
 function art(c){
+ if(c.x=='bonus')return `<i class="face svc">서비스<span>${c.pv}피</span></i>`;
  const r=(c.m-1)>>1,k=((c.m-1)%2)*4+c.i;
  return `<i class="face" style="background-position:${(SX[k]/(IW-CW)*100).toFixed(3)}% ${(SY[r]/(IH-CH)*100).toFixed(3)}%"></i>`;
 }
 const real=c=>c&&!c.dummy&&ALL[c.id|0];
+const cname=c=>c.x=='bonus'?label(c):`${c.m}월 ${label(c)}`;
 function cardH(x,cls=''){
  if(x&&x.dummy)return `<div class="card dummy ${cls}" data-id="${esc(x.id)}" role="button" tabindex="0" aria-label="폭탄 패(뒤집기만)">폭탄</div>`;
  const c=real(x);if(!c)return '';
- return `<div class="card ${cls}${S&&(S.hi||[]).includes(c.id)?' new':''}" data-id="${c.id}" aria-label="${c.m}월 ${label(c)}" title="${c.m}월 ${label(c)}">${art(c)}</div>`;
+ return `<div class="card ${cls}${S&&(S.hi||[]).includes(c.id)?' new':''}" data-id="${c.id}" aria-label="${cname(c)}" title="${cname(c)}">${art(c)}</div>`;
 }
 
 /* ---------- 점수 ---------- */
@@ -217,6 +224,51 @@ function show(id){['home','lobby','game'].forEach(s=>$(s).classList.toggle('hide
 function err(t){$('homeerr').textContent=t||''}
 function bar(t){$('bar').classList.toggle('hide',!t);$('bartxt').textContent=t||''}
 function flash(t){const f=$('flash');f.textContent=t;f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+
+/* ---------- 효과음 (파일 없이 브라우저에서 합성) ---------- */
+let AC=null,muted=store.get('gsMute')==='1',lastSnd=0,wasMy=false;
+function ac(){
+ if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}
+ if(AC.state==='suspended')AC.resume().catch(()=>{});
+ return AC;
+}
+document.addEventListener('pointerdown',ac,true);document.addEventListener('keydown',ac,true);
+function noise(t,dur,freq,gain){
+ const a=AC,b=a.createBuffer(1,Math.ceil(a.sampleRate*dur),a.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3;
+ const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+ s.buffer=b;f.type='bandpass';f.frequency.value=freq;f.Q.value=.9;g.gain.value=gain;
+ s.connect(f);f.connect(g);g.connect(a.destination);s.start(t);
+}
+function tone(t,fr,dur,gain,type){
+ const a=AC,o=a.createOscillator(),g=a.createGain();
+ o.type=type||'triangle';o.frequency.setValueAtTime(fr,t);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.05);
+}
+function sfx(k){
+ if(muted)return;const a=ac();if(!a||a.state!=='running')return;const t=a.currentTime+.01;
+ if(k=='put'){noise(t,.09,1500,1.4);tone(t,85,.12,.6,'sine')}            // 패 내려치는 "탁"
+ else if(k=='flip')noise(t,.07,3000,.8);                                  // 뒤집기 "착"
+ else if(k=='eat'){noise(t,.08,1700,1.2);noise(t+.08,.08,1400,1.2)}       // 먹기 "탁탁"
+ else if(k=='deal')for(let i=0;i<6;i++)noise(t+i*.06,.05,2600,.6);        // 패 돌리기
+ else if(k=='steal'){tone(t,1180,.09,.18,'square');tone(t+.09,880,.12,.18,'square')}
+ else if(k=='fx')[660,880,1320].forEach((f,i)=>tone(t+i*.07,f,.28,.22));  // 쪽·뻑·따닥·서비스
+ else if(k=='bomb'){tone(t,70,.7,.9,'sine');noise(t,.5,250,2)}
+ else if(k=='go'){[0,.13,.26].forEach(d=>{tone(t+d,110,.16,.8,'sine');noise(t+d,.06,800,.6)});tone(t+.4,523,.35,.2,'square')}
+ else if(k=='win')[523,659,784,1047].forEach((f,i)=>tone(t+i*.13,f,.45,.25));
+ else if(k=='lose')[392,330,262].forEach((f,i)=>tone(t+i*.2,f,.5,.22));
+ else if(k=='turn')tone(t,988,.2,.12,'sine');
+}
+function playQueued(){
+ if(!S||!S.sq)return;
+ const fresh=S.sq.filter(x=>x[0]>lastSnd);if(!fresh.length)return;
+ lastSnd=fresh[fresh.length-1][0];
+ fresh.forEach(([,k],i)=>setTimeout(()=>sfx(k=='end'?(S.res&&S.res.w===me?'win':S.res&&S.res.w>=0&&(S.seats||[]).includes(me)?'lose':'fx'):k),i*110));
+}
+function sndLabel(){$('sndB').textContent=muted?'소리 끔':'소리 켬';$('sndB').setAttribute('aria-pressed',String(!muted))}
+$('sndB').addEventListener('click',()=>{muted=!muted;store.set('gsMute',muted?'1':'0');sndLabel();if(!muted)sfx('turn')});
+sndLabel();
 $('myname').value=store.get('gsName')||'';
 $('verlbl').textContent='버전 '+VER;
 const qp=new URLSearchParams(location.search).get('room');
@@ -259,6 +311,9 @@ function render(){
   $('hand').innerHTML=S.hand[me].slice().sort((a,b)=>((real(a)||{m:99}).m)-((real(b)||{m:99}).m)).map(c=>cardH(c,(my&&real(c)&&fm.has(real(c).m)?'hit':'')).replace('class="card','role="button" tabindex="0" class="card')).join('');
  }
  if(S.fx&&S.fx.n>lastFx){lastFx=S.fx.n;flash(S.fx.t)}
+ playQueued();
+ if(my&&!wasMy&&!S.pl[me].ai)setTimeout(()=>sfx('turn'),350);
+ wasMy=my;
  if(isHost&&mode=='online'){const off=S.pl.filter(p=>!p.ai&&p.on===false);bar(off.length?off.map(p=>p.name).join(', ')+'님 연결이 끊겼어요. 같은 링크로 다시 들어오면 이어집니다.':'')}
  renderModal();
 }
@@ -307,7 +362,8 @@ $('mine').addEventListener('mouseleave',()=>document.querySelectorAll('.stack.li
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 const rot=s=>S.pl.map((_,k)=>(s+k)%S.pl.length);
 const dum=()=>({dummy:true,id:'d'+(S.dn++),m:0});
-function val(c){c=real(c);return !c?0:c.k=='g'?(c.x=='bi'?4:7):c.k=='y'?(c.x=='bird'?5:c.x=='ss9'?3.5:3):c.k=='t'?(c.x?3.5:2.5):c.pv==2?2.5:1}
+function val(c){c=real(c);return !c?0:c.k=='g'?(c.x=='bi'?4:7):c.k=='y'?(c.x=='bird'?5:c.x=='ss9'?3.5:3):c.k=='t'?(c.x?3.5:2.5):c.pv>=2?c.pv+.5:1}
+const nextTurn=p=>{const n=S.seats.length,k=S.seats.indexOf(p);for(let j=1;j<=n;j++){const q=S.seats[(k+j)%n];if(S.hand[q].length)return q}return p};
 function sync(){
  if(!S)return;
  S.seq=(S.seq||0)+1;S.dk=S.deck.length;
@@ -324,7 +380,8 @@ function view(i){
  return v;
 }
 function sendState(i){pub(TP+code+'/c/'+S.pl[i].id,{t:'state',S:view(i)})}
-function fx(t){S.fx={n:(S.fx?S.fx.n:0)+1,t}}
+function snd(k){S.sn=(S.sn||0)+1;S.sq=(S.sq||[]).concat([[S.sn,k]]).slice(-6)}
+function fx(t,k='fx'){S.fx={n:(S.fx?S.fx.n:0)+1,t};snd(k)}
 function decide(p,q){
  if(S.pl[p].ai)return sleep(450).then(()=>aiDecide(p,q));
  S.pend={p,...q,k:rid()};sync();
@@ -342,16 +399,20 @@ function aiDecide(p,q){
 }
 function deal(){
  const n=S.pl.length;
- const keep={ver:VER,code,pl:S.pl,carry:S.carry||0,starter:S.starter%n,fx:S.fx||{n:0},seq:S.seq||0,dn:S.dn||0};
+ const keep={ver:VER,code,pl:S.pl,carry:S.carry||0,starter:S.starter%n,fx:S.fx||{n:0},seq:S.seq||0,dn:S.dn||0,sn:S.sn||0,sq:S.sq||[]};
  for(;;){
   const d=shuffle(ALL.slice()),hs=n==2?10:7,fs=n==2?8:6;
   const hand=S.pl.map(()=>[]);
   rot(keep.starter).forEach(i=>hand[i]=d.splice(0,hs));
   const floor=d.splice(0,fs);
-  const four=a=>{const c={};a.forEach(x=>c[x.m]=(c[x.m]||0)+1);return Object.values(c).some(v=>v>=4)};
+  const four=a=>{const c={};a.forEach(x=>{if(x.m<13)c[x.m]=(c[x.m]||0)+1});return Object.values(c).some(v=>v>=4)};
   if(four(floor)||hand.some(four))continue;
-  S={...keep,phase:n==4?'sell':'play',deck:d,hand,floor,cap:S.pl.map(()=>[]),go:S.pl.map(()=>0),last:S.pl.map(()=>0),shake:S.pl.map(()=>0),shook:S.pl.map(()=>[]),
+  S={...keep,phase:n==4?'sell':'play',deck:d,hand,floor,cap:S.pl.map(()=>[]),go:S.pl.map(()=>0),last:S.pl.map(()=>0),shake:S.pl.map(()=>0),shook:S.pl.map(()=>[]),pp:{},
    seats:n==4?null:rot(keep.starter),seller:-1,turn:keep.starter,busy:n==4,hi:[],pend:null,res:null,msg:'새 판을 돌렸어요.'+(keep.carry?` (나가리 배판 ×${2**keep.carry})`:'')};
+  // 바닥에 깔린 서비스 패는 선이 가져가고 더미에서 채움
+  let b,nb=0;while((b=S.floor.find(c=>c.x=='bonus'))){rm(S.floor,b);S.cap[keep.starter].push(b);S.floor.push(S.deck.pop());nb++}
+  if(nb)S.msg+=` 바닥 서비스 패 ${nb}장은 ${nm(keep.starter)}님(선) 몫.`;
+  snd('deal');
   break;
  }
  sync();
@@ -375,41 +436,68 @@ async function runSell(){
  fx('광 팔기');sync();kick();
 }
 function kick(){if(S.phase=='play'&&S.pl[S.turn].ai){S.busy=true;sync();setTimeout(aiTurn,800)}}
-function steal(p,ev){
- let n=0;for(const o of S.seats){if(o===p)continue;const a=S.cap[o],c=a.find(c=>real(c).pv==1)||a.find(c=>real(c).pv==2);if(c){rm(a,c);S.cap[p].push(c);n++}}
- if(n)ev.push(S.seats.length>2?`피 ${n}장 뺏기`:'피 한 장 뺏기');
+// 다른 사람 모두에게서 피를 k장씩 (낮은 피부터)
+function steal(p,ev,k=1){
+ let n=0;
+ for(const o of S.seats){if(o===p)continue;
+  for(let j=0;j<k;j++){const a=S.cap[o],c=a.filter(c=>real(c).k=='p').sort((x,y)=>real(x).pv-real(y).pv)[0];if(c){rm(a,c);S.cap[p].push(c);n++}}}
+ if(n){ev.push(`피 ${n}장 뺏기`);snd('steal')}
 }
 async function grab(p,c,ev){
- const same=S.floor.filter(x=>x.m==c.m&&x!==c),take=cs=>cs.forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});
+ const same=S.floor.filter(x=>x.m==c.m&&x!==c),take=cs=>{cs.forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});snd('eat')};
  if(same.length==1)take([c,same[0]]);
  else if(same.length==2){sync();const i=await decide(p,{kind:'choose',title:'어느 패를 먹을까요?',text:`${c.m}월 패가 두 장 있어요.`,cards:same});take([c,same[Math.max(0,Math.min(1,i|0))]])}
- else if(same.length==3){take([c,...same]);ev.push('뻑 먹기');steal(p,ev)}
+ else if(same.length==3){
+  take([c,...same]);const self=S.pp[c.m]===p;delete S.pp[c.m];
+  if(self){fx('자뻑!');ev.push('자뻑');steal(p,ev,2)}else{ev.push('뻑 먹기');steal(p,ev)}
+ }
+}
+// 점수 나면 고/스톱. 판이 끝났으면 true
+async function scoreCheck(p){
+ const H=S.hand[p],sc=score(S.cap[p]),need=S.seats.length==2?7:3;
+ if(sc.s>=need&&sc.s>S.last[p]){
+  let go=false;
+  if(H.length&&S.deck.length)go=await decide(p,{kind:'go',s:sc.s,title:`${sc.s}점 났어요!`,text:'고 하면 계속 쳐서 점수를 키우고, 스톱하면 지금 이깁니다. 고 하고 지면 고박이에요.',opts:['고','스톱']})===0;
+  if(!go){finish(p);return true}
+  S.go[p]++;S.last[p]=sc.s;fx(S.go[p]+'고!','go');S.msg=`${nm(p)}님 ${S.go[p]}고!`;sync();await sleep(800);
+ }
+ return false;
 }
 async function doTurn(p,card){
  S.busy=true;S.hi=[];const H=S.hand[p],ev=[];
+ if(card.x=='bonus'){ // 서비스 패: 먹고 피 뺏고, 한 장 받아 한 번 더
+  rm(H,card);S.cap[p].push(card);S.hi=[card.id];fx('서비스!');ev.push('서비스');steal(p,ev);
+  const nx=S.deck.pop();if(nx)H.push(nx);
+  S.msg=nm(p)+': '+ev.join(' · ')+(nx?' — 한 장 받아서 한 번 더':'');sync();await sleep(700);
+  if(await scoreCheck(p))return;
+  if(S.seats.every(i=>!S.hand[i].length))return finish(-1);
+  if(!H.length)S.turn=nextTurn(p);
+  S.busy=false;sync();kick();return;
+ }
  let played=null;
  if(card.dummy)rm(H,card);
  else{
   const same=H.filter(c=>!c.dummy&&c.m==card.m),fl=S.floor.filter(c=>c.m==card.m);
   if(same.length==3&&fl.length==1){
    same.forEach(c=>{rm(H,c);S.cap[p].push(c)});rm(S.floor,fl[0]);S.cap[p].push(fl[0]);
-   H.push(dum(),dum());S.shake[p]++;fx('폭탄!');ev.push('폭탄');steal(p,ev);S.hi=same.map(c=>c.id);
+   H.push(dum(),dum());S.shake[p]++;fx('폭탄!','bomb');ev.push('폭탄');steal(p,ev);S.hi=same.map(c=>c.id);
   }else{
    if(same.length==3&&!S.shook[p].includes(card.m)){
     S.shook[p].push(card.m);
     const v=await decide(p,{kind:'shake',title:'흔들까요?',text:`${card.m}월 패가 석 장이에요. 흔들면 이번 판 점수가 두 배가 됩니다.`,opts:['흔들기','그냥 내기']});
     if(v===0){S.shake[p]++;fx('흔들기!');ev.push('흔들기')}
    }
-   rm(H,card);S.floor.push(card);played=card;S.hi=[card.id];
+   rm(H,card);S.floor.push(card);played=card;S.hi=[card.id];snd('put');
   }
  }
  sync();await sleep(550);
- const f=S.deck.pop();
- if(f){S.floor.push(f);S.hi.push(f.id);sync();await sleep(650)}
+ let f=S.deck.pop();
+ while(f&&f.x=='bonus'){S.cap[p].push(f);S.hi.push(f.id);fx('서비스!');ev.push('서비스');steal(p,ev);sync();await sleep(700);f=S.deck.pop()}
+ if(f){S.floor.push(f);S.hi.push(f.id);snd('flip');sync();await sleep(650)}
  if(played&&f&&f.m==played.m){
   const m1=S.floor.filter(x=>x.m==played.m&&x!==played&&x!==f);
   if(m1.length==0){[played,f].forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});fx('쪽!');ev.push('쪽');steal(p,ev)}
-  else if(m1.length==1){fx('뻑!');ev.push('뻑 — 석 장 묶임')}
+  else if(m1.length==1){S.pp[played.m]=p;fx('뻑!');ev.push('뻑 — 석 장 묶임')}
   else{[played,f,...m1].forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});fx('따닥!');ev.push('따닥');steal(p,ev)}
  }else{
   if(played)await grab(p,played,ev);
@@ -417,21 +505,16 @@ async function doTurn(p,card){
  }
  if(!S.floor.length&&S.deck.length){fx('싹쓸이!');ev.push('싹쓸이');steal(p,ev)}
  S.msg=nm(p)+(ev.length?': '+ev.join(' · '):'님이 쳤어요.');sync();
- const sc=score(S.cap[p]),need=S.seats.length==2?7:3;
- if(sc.s>=need&&sc.s>S.last[p]){
-  let go=false;
-  if(H.length&&S.deck.length)go=await decide(p,{kind:'go',s:sc.s,title:`${sc.s}점 났어요!`,text:'고 하면 계속 쳐서 점수를 키우고, 스톱하면 지금 이깁니다. 고 하고 지면 고박이에요.',opts:['고','스톱']})===0;
-  if(!go)return finish(p);
-  S.go[p]++;S.last[p]=sc.s;fx(S.go[p]+'고!');S.msg=`${nm(p)}님 ${S.go[p]}고!`;sync();await sleep(800);
- }
+ if(await scoreCheck(p))return;
  if(S.seats.every(i=>!S.hand[i].length))return finish(-1);
- S.turn=S.seats[(S.seats.indexOf(p)+1)%S.seats.length];S.busy=false;sync();kick();
+ S.turn=nextTurn(p);S.busy=false;sync();kick();
 }
 function aiPick(p){
  const H=S.hand[p];let best=H[0],bv=-1e9;
  for(const c of H){
   let v;
   if(c.dummy)v=-.5;
+  else if(c.x=='bonus')v=30;
   else{
    const fl=S.floor.filter(x=>x.m==c.m),same=H.filter(x=>!x.dummy&&x.m==c.m).length;
    if(same==3&&fl.length==1)v=20;
@@ -445,7 +528,7 @@ function aiPick(p){
 }
 async function aiTurn(){if(S.phase!=='play'||!S.pl[S.turn].ai)return;await doTurn(S.turn,aiPick(S.turn))}
 function finish(w){
- S.phase='over';S.busy=false;S.pend=null;S.turn=-1;
+ S.phase='over';S.busy=false;S.pend=null;S.turn=-1;snd('end');
  let r;
  if(w<0){S.carry=(S.carry||0)+1;r={w:-1,carry:S.carry}}
  else{
@@ -579,7 +662,7 @@ function onClientMsg(t,d){
   if(S&&+d.S.seq<+S.seq)return;
   const first=!S;S=d.S;window.__gsHost&&window.__gsHost();err('');
   me=Math.max(0,S.pl.findIndex(p=>p.id===MYID));
-  if(first){history.replaceState(null,'','?room='+code);lastFx=S.fx?S.fx.n:0}
+  if(first){history.replaceState(null,'','?room='+code);lastFx=S.fx?S.fx.n:0;lastSnd=S.sn||0}
   if(S.ver!==VER)bar(+S.ver>+VER?'새 버전이 나왔어요. 이 화면을 새로 고침해 주세요':'방장 화면이 옛 버전이에요. 방장이 새로 고침한 뒤 방을 다시 만들어 주세요');
   else if(/버전|방장 연결/.test($('bartxt').textContent))bar('');
   render();
