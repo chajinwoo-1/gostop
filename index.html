@@ -69,9 +69,9 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .hand .card.hit{box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.4);transform:translateY(-6px)}
 .hand .card:hover,.hand .card:focus-visible{transform:translateY(-12px);outline:none}
 .hand.off .card{cursor:default;filter:brightness(.82);transform:none}
-.card,.back{width:var(--cw);height:calc(var(--cw)*1.6);border-radius:calc(var(--cw)*.1);flex:none;position:relative;box-shadow:0 2px 4px rgba(0,0,0,.45)}
-.card{background:var(--cream);overflow:hidden}
-.card svg{display:block;width:100%;height:100%}
+.card,.back{width:var(--cw);height:calc(var(--cw)*1.576);border-radius:calc(var(--cw)*.08);flex:none;position:relative;box-shadow:0 2px 4px rgba(0,0,0,.45)}
+.card{background:#fff;overflow:hidden}
+.card .face{position:absolute;inset:0;background:url(hwatu.webp) no-repeat;background-size:884.746% 632.258%}
 .card.new{box-shadow:0 0 0 3px #fff,0 0 14px 4px var(--gold)}
 .card.dummy{background:#3a2a20;color:var(--gold);display:grid;place-items:center;font:400 calc(var(--cw)*.3) "Black Han Sans";writing-mode:vertical-rl}
 .back{background:var(--red) repeating-linear-gradient(45deg,transparent 0 5px,rgba(0,0,0,.12) 5px 7px);border:2px solid #f6e3c4}
@@ -157,7 +157,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='2';
+const VER='3';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -179,53 +179,17 @@ const rid=()=>Math.random().toString(36).slice(2,10);
 const MYID=store.get('gsId')||rid();store.set('gsId',MYID);
 const cleanName=n=>String(n||'').trim().slice(0,10)||'이름 없음';
 
-/* ---------- 화투 그림 ---------- */
-const bl=(pts,f,r)=>pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${r||3}" fill="${f}"/>`).join('');
-const MO={
-1:'<path d="M20 22 7 38h26zM20 30 4 50h32z" fill="#1d5b38"/><path d="M19 48h2v6h-2z" fill="#5a3a22"/>',
-2:'<path d="M3 52Q18 36 37 12" stroke="#5a3a22" stroke-width="2.2" fill="none"/>'+bl([[9,44],[17,36],[25,27],[32,18],[13,34]],'#d42a4a'),
-3:bl([[10,14],[18,10],[26,15],[14,22],[22,22],[30,24],[8,28]],'#f19bb6',4)+bl([[10,14],[22,22],[30,24]],'#fff',1.2),
-4:'<path d="M8 3v30M15 3v40M22 3v26M29 3v36M35 3v22" stroke="#222" stroke-width="3.2" stroke-dasharray="3 2"/>',
-5:'<path d="M9 54C12 32 14 22 11 9M19 54c0-20 3-30 8-42M28 54c2-14 6-20 9-26" stroke="#2f7d46" stroke-width="2.6" fill="none"/>'+bl([[11,10],[27,12]],'#6a4fb3',3.4),
-6:'<path d="M6 50q8-10 14-4q6-6 14 4" fill="#2f6d3a"/><circle cx="20" cy="31" r="11" fill="#c2185b"/><circle cx="20" cy="31" r="5" fill="#ef6a96"/>',
-7:'<path d="M8 3v34M15 3v42M22 3v28M29 3v38M35 3v24" stroke="#b5322e" stroke-width="3.2" stroke-dasharray="3 2"/>',
-8:'<path d="M0 56Q20 24 40 56z" fill="#222"/><path d="M6 52q4-6 8 0m6-4q4-6 8 0" stroke="#6b6b6b" fill="none"/>',
-9:'<circle cx="20" cy="30" r="10" fill="#f2b705"/><circle cx="20" cy="30" r="10" fill="none" stroke="#c47f00" stroke-dasharray="2 2" stroke-width="3"/><circle cx="20" cy="30" r="4" fill="#c47f00"/>',
-10:'<path d="M12 10l3 6 6 1-5 4 2 6-6-3-6 3 2-6-5-4 6-1zM28 24l3 6 6 1-5 4 2 6-6-3-6 3 2-6-5-4 6-1z" fill="#d23a1d"/><path d="M14 34l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" fill="#f08a1c"/>',
-11:'<path d="M20 54C2 46 4 24 20 22c16 2 18 24 0 32z" fill="#1d1d1d"/><path d="M20 24v28" stroke="#f2c14e" stroke-width="1.4"/>'+bl([[20,16],[14,18],[26,18]],'#7b5ea7',2.4),
-12:'<path d="M4 2q8 26 2 52M14 2q8 26 2 52M30 2q-6 22 4 50" stroke="#2f7d46" stroke-width="2" fill="none"/><path d="M6 10l-3 6M20 6l-3 6M34 14l-3 6M24 30l-3 6M10 36l-3 6" stroke="#7aa0b8" stroke-width="1.5"/>'};
-const EX={
-'1g':'<circle cx="28" cy="15" r="6" fill="#d7282f"/><path d="M12 22q6-8 12 0l-6 3z" fill="#fff" stroke="#333" stroke-width=".8"/><circle cx="13" cy="21" r="1.4" fill="#d7282f"/>',
-'3g':'<path d="M6 32h28v14H6z" fill="#c8202f"/><path d="M6 36h28M6 40h28" stroke="#f2c14e"/>',
-'8g':'<path d="M0 0h40v34H0z" fill="#e45a3b" opacity=".85"/><circle cx="20" cy="20" r="11" fill="#fff6d0"/>',
-'11g':'<path d="M8 30q12-22 26-10q-8 0-10 8q8 2 10 10q-14-2-26-8z" fill="#e0a21b" stroke="#a5281b"/>',
-'12g':'<path d="M8 24a12 9 0 0 1 24 0z" fill="#c8202f"/><path d="M20 24v16" stroke="#222" stroke-width="1.4"/><circle cx="16" cy="30" r="3" fill="#f4d7b5"/>',
-bird:'<path d="M12 44q6-8 14-3l6-2-4 5q-6 6-14 3z" fill="#e3a72f" stroke="#3a2a1a" stroke-width=".8"/><circle cx="16" cy="43" r="1" fill="#000"/>',
-'5y':'<path d="M4 46q16-10 32 0" stroke="#7a4a22" stroke-width="3" fill="none"/>',
-'6y':'<path d="M28 12l-6 4 6 4zM28 12l6 4-6 4z" fill="#3a8ad1"/>',
-'7y':'<ellipse cx="20" cy="46" rx="11" ry="5" fill="#6b4a2c"/><circle cx="10" cy="44" r="1.2" fill="#fff"/>',
-'9y':'<path d="M13 40h14l-3 9h-8z" fill="#c8202f"/><text x="20" y="47" font-size="5" text-anchor="middle" fill="#f2c14e">壽</text>',
-'10y':'<path d="M10 48q0-8 8-8h8q4 0 4 4v4zM28 40l2-6m-2 6l4-3" stroke="#7a4a22" fill="#b07a42"/>',
-'12y':'<path d="M8 46l10-6 4 4 10-8-6 12-6-2z" fill="#203a5a"/>'};
-const ARTC={};
+/* ---------- 화투 그림: hwatu.webp (8칸×6줄, 1월부터 두 달씩 한 줄) ---------- */
+const SX=[1,67,133,198,263,330,396,462],SY=[1,99,198,296,395,494],CW=59,CH=93,IW=522,IH=588;
 function art(c){
- if(ARTC[c.id])return ARTC[c.id];
- const t=c.k;
- let s='<rect width="40" height="64" fill="#fbf6ea"/>'+(t=='g'&&c.m==8?EX['8g']:'')+MO[c.m];
- if(t=='g'&&c.m!=8)s+=EX[c.m+'g'];
- if(t=='y')s+=c.x=='bird'?EX.bird:(EX[c.m+'y']||'');
- if(t=='t'){const col=c.x=='cheong'?'#2457b8':c.x?'#c8202f':'#9c9c9c',tx=c.x=='hong'?'홍단':c.x=='cheong'?'청단':'';
-  s+=`<path d="M23 5h9v38l-4.5-3-4.5 3z" fill="${col}" stroke="#fff" stroke-width=".6"/>`+[...tx].map((ch,i)=>`<text x="27.5" y="${14+i*8}" font-size="6.5" text-anchor="middle" fill="#fff" font-weight="700">${ch}</text>`).join('');}
- if(t=='g')s+='<circle cx="8" cy="9" r="6" fill="#c8202f" stroke="#fff" stroke-width=".8"/><text x="8" y="12" font-size="8" text-anchor="middle" fill="#fff" font-weight="700">光</text>';
- const bc=t=='g'?'#b8860b':t=='y'?'#2f6d3a':t=='t'?'#8a2433':c.pv==2?'#5a2a7a':'#5a4a3a';
- s+=`<rect y="55" width="40" height="9" fill="${bc}"/><text x="3" y="62" font-size="6.5" fill="#fff" font-weight="700">${c.m}월</text><text x="37" y="62" font-size="6.5" fill="#fff" font-weight="700" text-anchor="end">${label(c)}</text>`;
- return ARTC[c.id]=`<svg viewBox="0 0 40 64" aria-hidden="true">${s}</svg>`;
+ const r=(c.m-1)>>1,k=((c.m-1)%2)*4+c.i;
+ return `<i class="face" style="background-position:${(SX[k]/(IW-CW)*100).toFixed(3)}% ${(SY[r]/(IH-CH)*100).toFixed(3)}%"></i>`;
 }
 const real=c=>c&&!c.dummy&&ALL[c.id|0];
 function cardH(x,cls=''){
  if(x&&x.dummy)return `<div class="card dummy ${cls}" data-id="${esc(x.id)}" role="button" tabindex="0" aria-label="폭탄 패(뒤집기만)">폭탄</div>`;
  const c=real(x);if(!c)return '';
- return `<div class="card ${cls}${S&&(S.hi||[]).includes(c.id)?' new':''}" data-id="${c.id}" aria-label="${c.m}월 ${label(c)}">${art(c)}</div>`;
+ return `<div class="card ${cls}${S&&(S.hi||[]).includes(c.id)?' new':''}" data-id="${c.id}" aria-label="${c.m}월 ${label(c)}" title="${c.m}월 ${label(c)}">${art(c)}</div>`;
 }
 
 /* ---------- 점수 ---------- */
