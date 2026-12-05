@@ -85,6 +85,7 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .box h2{font:400 30px/1.1 "Black Han Sans";margin:0 0 8px;color:var(--red)}
 .box p{margin:6px 0}
 .box .cards{display:flex;gap:12px;justify-content:center;margin:12px 0}
+.box .cards.show{flex-wrap:wrap;gap:4px;--cw:44px}
 .box .cards button{padding:4px;background:transparent;min-height:0;--cw:64px}
 .box .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .box .btns button{flex:1}
@@ -156,7 +157,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='1';
+const VER='2';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -313,7 +314,7 @@ function renderModal(){
  let key='',html='';
  if(S.pend&&S.pend.p===me&&S.pend.title){
   key='p'+S.pend.k;modalType='pick';const q=S.pend;
-  html=`<h2>${esc(q.title)}</h2><p>${esc(q.text)}</p>`+(q.cards?`<div class="cards">${q.cards.map((c,i)=>`<button data-a="${i}" aria-label="${esc(label(real(c)))}">${cardH(c)}</button>`).join('')}</div>`:'')+
+  html=`<h2>${esc(q.title)}</h2><p>${esc(q.text)}</p>`+(q.show?`<div class="cards show">${q.show.map(c=>cardH(c)).join('')}</div>`:'')+(q.cards?`<div class="cards">${q.cards.map((c,i)=>`<button data-a="${i}" aria-label="${esc(label(real(c)))}">${cardH(c)}</button>`).join('')}</div>`:'')+
    (q.opts?`<div class="btns">${q.opts.map((o,i)=>`<button data-a="${i}" class="${i==0?'pri':''}">${esc(o)}</button>`).join('')}</div>`:'');
  }else if(S.phase=='over'&&S.res){
   key='r'+S.res.k;modalType='next';const r=S.res;
@@ -398,7 +399,7 @@ async function runSell(){
   const p=ask[j],g=S.hand[p].filter(c=>real(c).k=='g').length;
   if(j==ask.length-1){seller=p;break}
   S.msg=`${nm(p)}님이 광 팔지 고르는 중…`;sync();
-  const v=await decide(p,{kind:'sell',title:'광 팔고 구경할까요?',text:`내 손패에 광이 ${g}장 있어요. 팔면 이번 판은 쉬고, 치는 세 사람이 광 한 장에 100원씩 줍니다.`,opts:['팔고 구경','칠게요']});
+  const v=await decide(p,{kind:'sell',title:'광 팔고 구경할까요?',text:`내 손패에 광이 ${g}장 있어요. 팔면 이번 판은 쉬고, 치는 세 사람이 광 한 장에 100원씩 줍니다.`,opts:['팔고 구경','칠게요'],show:S.hand[p]});
   if(v===0){seller=p;break}
   S.msg=`${nm(p)}님은 친대요.`;sync();await sleep(500);
  }
@@ -406,7 +407,7 @@ async function runSell(){
  if(g)players.forEach(i=>{S.pl[i].money-=g*100;S.pl[seller].money+=g*100});
  S.deck.unshift(...S.hand[seller]);S.hand[seller]=[];
  S.seller=seller;S.seats=players;S.phase='play';S.busy=false;
- S.msg=`${nm(seller)}님이 광 ${g}장 팔고 구경해요`+(g?` (+${g*300}원)`:'')+'.';
+ S.msg=g?`${nm(seller)}님이 광 ${g}장 팔고 구경해요 (+${g*300}원).`:`${nm(seller)}님은 광 없이 쉬면서 구경해요.`;
  fx('광 팔기');sync();kick();
 }
 function kick(){if(S.phase=='play'&&S.pl[S.turn].ai){S.busy=true;sync();setTimeout(aiTurn,800)}}
