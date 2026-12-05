@@ -147,7 +147,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <details>
  <summary>점수 내는 법</summary>
  <div>
-  <p><b>인원</b> — 2명 맞고(손패 10장, 바닥 8장, 7점 나야 남). 3명 고스톱(손패 7장, 바닥 6장, 3점 나야 남). 4명이면 모두 7장씩 받고 선 다음 사람부터 광 팔지 고릅니다. 아무도 안 팔면 마지막 사람이 팔아요. 판 사람 패는 더미 밑으로 가고, 치는 세 사람이 광 한 장에 100원씩 줍니다.</p>
+  <p><b>인원</b> — 2명 맞고(손패 10장, 바닥 8장, 7점 나야 남). 3명 고스톱(손패 7장, 바닥 6장, 3점 나야 남). 4명이면 모두 7장씩 받고 선 다음 사람부터 광 팔지 고릅니다. 앞사람이 다 치면 마지막 사람은 광을 못 팔고(광 값 없이) 그 판에서 빠져요. 판 사람 패는 더미 밑으로 가고, 치는 세 사람이 광 한 장에 100원씩 줍니다.</p>
   <p><b>광</b> — 3광 3점(비광 끼면 2점), 4광 4점, 5광 15점.</p>
   <p><b>열끗</b> — 5장 1점, 한 장마다 +1. 고도리(2·4·8월 새) 5점. 9월 국진은 쌍피로도 셉니다(유리한 쪽 자동).</p>
   <p><b>띠</b> — 5장 1점, 한 장마다 +1. 홍단·청단·초단 각 3점.</p>
@@ -163,7 +163,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='6';
+const VER='7';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -304,7 +304,7 @@ function render(){
  const order=[];for(let k=1;k<=S.pl.length;k++){const p=(me+k)%S.pl.length;if(p!==me&&seats.includes(p))order.push(p)}
  $('opps').innerHTML=order.map(p=>sideH(p,false)).join('');
  if(playing)$('mine').innerHTML=sideH(me,true);
- else $('mine').innerHTML=`<div class="watch">광 팔고 구경 중이에요 · ${won(S.pl[me].money)}</div>`;
+ else $('mine').innerHTML=`<div class="watch">${S.sold?`광 ${S.sold}장 팔고 구경 중이에요`:"이번 판은 빠져서 구경 중이에요"} · ${won(S.pl[me].money)}</div>`;
  $('deckN').textContent=S.dk+'장';$('deckB').style.visibility=S.dk?'visible':'hidden';
  const by={};S.floor.forEach(c=>{const r=real(c);if(r)(by[r.m]=by[r.m]||[]).push(r)});
  $('floor').innerHTML=Object.keys(by).map(m=>`<div class="stack" data-m="${m}">${by[m].map(c=>cardH(c)).join('')}</div>`).join('')||'<span style="opacity:.6">바닥이 비었어요</span>';
@@ -427,21 +427,21 @@ function deal(){
  if(n==4)runSell();else kick();
 }
 async function runSell(){
- const ask=rot(S.starter).slice(1);let seller=-1;
+ const ask=rot(S.starter).slice(1);let seller=-1,forced=false;
  for(let j=0;j<ask.length;j++){
   const p=ask[j],g=S.hand[p].filter(c=>real(c).k=='g').length;
-  if(j==ask.length-1){seller=p;break}
+  if(j==ask.length-1){seller=p;forced=true;break} // 앞사람이 다 치면 마지막 사람은 광 못 팔고 빠짐
   S.msg=`${nm(p)}님이 광 팔지 고르는 중…`;sync();
   const v=await decide(p,{kind:'sell',title:'광 팔고 구경할까요?',text:`내 손패에 광이 ${g}장 있어요. 팔면 이번 판은 쉬고, 치는 세 사람이 광 한 장에 100원씩 줍니다.`,opts:['팔고 구경','칠게요'],show:S.hand[p]});
   if(v===0){seller=p;break}
   S.msg=`${nm(p)}님은 친대요.`;sync();await sleep(500);
  }
- const g=S.hand[seller].filter(c=>real(c).k=='g').length,players=rot(S.starter).filter(i=>i!==seller);
+ const g=forced?0:S.hand[seller].filter(c=>real(c).k=='g').length,players=rot(S.starter).filter(i=>i!==seller);
  if(g)players.forEach(i=>{S.pl[i].money-=g*100;S.pl[seller].money+=g*100});
  S.deck.unshift(...S.hand[seller]);S.hand[seller]=[];
- S.seller=seller;S.seats=players;S.phase='play';S.busy=false;
- S.msg=g?`${nm(seller)}님이 광 ${g}장 팔고 구경해요 (+${g*300}원).`:`${nm(seller)}님은 광 없이 쉬면서 구경해요.`;
- fx('광 팔기');sync();kick();
+ S.seller=seller;S.sold=g;S.seats=players;S.phase='play';S.busy=false;
+ S.msg=forced?`앞사람이 다 쳐서 ${nm(seller)}님은 광 못 팔고 이번 판 빠져요.`:g?`${nm(seller)}님이 광 ${g}장 팔고 구경해요 (+${g*300}원).`:`${nm(seller)}님은 광 없이 쉬면서 구경해요.`;
+ fx(forced?'빠짐':'광 팔기');sync();kick();
 }
 function kick(){if(S.phase=='play'&&S.pl[S.turn].ai){S.busy=true;sync();setTimeout(aiTurn,800)}}
 // 다른 사람 모두에게서 피를 k장씩 (낮은 피부터)
