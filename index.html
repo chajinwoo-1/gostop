@@ -151,7 +151,7 @@ details p{margin:0 0 8px;break-inside:avoid}
   <p><b>띠</b> — 5장 1점, 한 장마다 +1. 홍단·청단·초단 각 3점.</p>
   <p><b>피</b> — 10장 1점, 한 장마다 +1. 쌍피는 2장.</p>
   <p><b>특수</b> — 쪽·따닥·싹쓸이·뻑 먹기·폭탄은 다른 사람 모두에게서 피 1장씩. 뻑은 석 장이 바닥에 묶이고, 내가 싼 뻑을 내가 먹으면 자뻑이라 피 2장씩 뺏어 옵니다.</p>
-  <p><b>서비스 패</b> — 3장(2피 둘, 3피 하나). 손에서 내면 먹고 피 1장씩 뺏은 뒤 더미에서 한 장 받아 한 번 더 칩니다. 더미에서 뒤집혀도 먹고 피 1장씩 뺏은 뒤 한 장 더 뒤집어요. 처음 바닥에 깔리면 선이 가져갑니다.</p>
+  <p><b>서비스 패</b> — 3장(모두 2피). 손에서 내면 먹고 피 1장씩 뺏은 뒤 더미에서 한 장 받아 한 번 더 칩니다. 더미에서 뒤집혀도 먹고 피 1장씩 뺏은 뒤 한 장 더 뒤집어요. 처음 바닥에 깔리면 선이 가져갑니다.</p>
   <p><b>고</b> — 1고 +1, 2고 +2, 3고부터 ×2씩. 고 하고 지면 고박: 맞고는 ×2, 3명이면 진 사람 몫을 혼자 냅니다.</p>
   <p><b>배수</b> — 흔들기·폭탄 ×2, 피박 ×2(맞고 피 7장 이하, 3명 5장 이하), 광박(광 0장) ×2, 멍박(이긴 사람 열끗 7장↑) ×2. 나가리 뒤 판은 ×2. 1점 = 100원.</p>
  </div>
@@ -161,7 +161,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='4';
+const VER='5';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -170,7 +170,7 @@ const DEF=[null,
  [['y'],['t','cheong'],['p'],['p']],[['g'],['p','ss'],['p'],['p']],[['g','bi'],['y'],['t'],['p','ss']]];
 const ALL=[];
 DEF.forEach((d,m)=>d&&d.forEach(([k,x],i)=>ALL.push({id:ALL.length,m,k,x:x||'',i,pv:k=='p'?(x=='ss'?2:1):0})));
-[2,2,3].forEach((pv,i)=>ALL.push({id:ALL.length,m:13,k:'p',x:'bonus',i,pv}));// 서비스 패
+[2,2,2].forEach((pv,i)=>ALL.push({id:ALL.length,m:13,k:'p',x:'bonus',i,pv}));// 서비스 패
 const NAME={g:'광',y:'열끗',t:'띠',p:'피'};
 const label=c=>c.x=='bonus'?`서비스 ${c.pv}피`:c.pv==2?'쌍피':NAME[c.k];
 const $=id=>document.getElementById(id);
