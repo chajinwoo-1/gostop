@@ -83,6 +83,8 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .hand .card.hit{box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.4);transform:translateY(-6px)}
 .hand .card.bomb{box-shadow:0 0 0 3px #ff5a3c,0 0 14px 3px rgba(255,90,60,.7);transform:translateY(-6px)}
 .hand .card.bomb::after{content:'폭탄';position:absolute;left:50%;top:3px;transform:translateX(-50%);background:var(--red);color:#fff;font:700 11px/1.4 'Noto Sans KR',sans-serif;padding:0 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.hand .card.shk{box-shadow:0 0 0 3px #5aa9ff,0 0 12px 3px rgba(90,169,255,.6)}
+.hand .card.shk::after{content:'흔들기';position:absolute;left:50%;top:3px;transform:translateX(-50%);background:#2457b8;color:#fff;font:700 11px/1.4 'Noto Sans KR',sans-serif;padding:0 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .hand .card:hover,.hand .card:focus-visible{transform:translateY(-12px);outline:none}
 .hand.off .card{cursor:default;filter:brightness(.82);transform:none}
 .card,.back{width:var(--cw);height:calc(var(--cw)*1.576);border-radius:calc(var(--cw)*.08);flex:none;position:relative;box-shadow:0 2px 4px rgba(0,0,0,.45)}
@@ -176,7 +178,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='17';
+const VER='18';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -349,7 +351,7 @@ function animateCards(snap){
   const was=snap.cards.get(id);let from=was&&was.r,kind='move';
   if(!from){
    if(S.fl!=null&&String(S.fl)===id&&snap.deck){from=snap.deck;kind='flip'}                       // 더미에서 뒤집기
-   else if(S.mv&&String(S.mv.id)===id&&snap.oh[S.mv.p]){from=snap.oh[S.mv.p];kind='play'}         // 상대가 패 내기
+   else if(S.mv&&(String(S.mv.id)===id||(S.mv.ids||[]).map(String).includes(id))&&snap.oh[S.mv.p]){from=snap.oh[S.mv.p];kind='play'}         // 상대가 패 내기
    else return;
   }
   const dx=from.left-r.left,dy=from.top-r.top,s=from.width/r.width;
@@ -404,8 +406,10 @@ function render(){
   // 폭탄: 손에 같은 달 석 장 + 바닥에 그 달 한 장
   const hm={};S.hand[me].forEach(c=>{const r=real(c);if(r&&r.m<13)hm[r.m]=(hm[r.m]||0)+1});
   const boom=new Set(Object.keys(hm).filter(m=>hm[m]==3&&S.floor.filter(c=>real(c)&&real(c).m==+m).length==1).map(Number));
+  // 흔들기: 손에 같은 달 석 장 + 바닥에 그 달 없음 + 아직 안 흔든 달
+  const shk=new Set(Object.keys(hm).filter(m=>hm[m]==3&&!S.floor.some(c=>real(c)&&real(c).m==+m)&&!((S.shook&&S.shook[me])||[]).includes(+m)).map(Number));
   $('hand').className='hand'+(my?'':' off');
-  $('hand').innerHTML=S.hand[me].slice().sort((a,b)=>((real(a)||{m:99}).m)-((real(b)||{m:99}).m)).map(c=>cardH(c,(my&&real(c)&&fm.has(real(c).m)?'hit':'')+(real(c)&&boom.has(real(c).m)?' bomb':'')).replace('class="card','role="button" tabindex="0" class="card')).join('');
+  $('hand').innerHTML=S.hand[me].slice().sort((a,b)=>((real(a)||{m:99}).m)-((real(b)||{m:99}).m)).map(c=>cardH(c,(my&&real(c)&&fm.has(real(c).m)?'hit':'')+(real(c)&&boom.has(real(c).m)?' bomb':real(c)&&shk.has(real(c).m)?' shk':'')).replace('class="card','role="button" tabindex="0" class="card')).join('');
  }
  animateCards(snap);
  if(S.fx&&S.fx.n>lastFx){lastFx=S.fx.n;flash(S.fx.t)}
@@ -542,13 +546,14 @@ function steal(p,ev,k=1){
   for(let j=0;j<k;j++){const a=S.cap[o],c=a.filter(c=>real(c).k=='p').sort((x,y)=>real(x).pv-real(y).pv)[0];if(c){rm(a,c);S.cap[p].push(c);n++}}}
  if(n){ev.push(`피 ${n}장 뺏기`);snd('steal')}
 }
-async function grab(p,c,ev){
- const same=S.floor.filter(x=>x.m==c.m&&x!==c),take=cs=>{cs.forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});snd('eat')};
- if(same.length==1)take([c,same[0]]);
- else if(same.length==2){sync();const i=await decide(p,{kind:'choose',title:'어느 패를 먹을까요?',text:`${c.m}월 패가 두 장 있어요.`,cards:same});take([c,same[Math.max(0,Math.min(1,i|0))]])}
+// 바닥의 c와 같은 달 패를 골라 '가져올 목록'(take)에 넣음. 실제로 가져오는 건 턴 끝에 한 번에
+async function pick(p,c,take,T){
+ const same=S.floor.filter(x=>x.m==c.m&&x!==c&&!take.includes(x));
+ if(same.length==1)take.push(c,same[0]);
+ else if(same.length==2){sync();const i=await decide(p,{kind:'choose',title:'어느 패를 먹을까요?',text:`${c.m}월 패가 두 장 있어요.`,cards:same});take.push(c,same[Math.max(0,Math.min(1,i|0))])}
  else if(same.length==3){
-  take([c,...same]);const self=S.pp[c.m]===p;delete S.pp[c.m];
-  if(self){fx('자뻑!');ev.push('자뻑');steal(p,ev,2)}else{ev.push('뻑 먹기');steal(p,ev)}
+  take.push(c,...same);const self=S.pp[c.m]===p;delete S.pp[c.m];
+  if(self){fx('자뻑!');T.ev.push('자뻑');T.st+=2}else{T.ev.push('뻑 먹기');T.st++}
  }
 }
 // 점수 나면 고/스톱. 판이 끝났으면 true
@@ -563,49 +568,60 @@ async function scoreCheck(p){
  return false;
 }
 async function doTurn(p,card){
- S.busy=true;S.hi=[];const cap0=S.cap[p].length;S.mv=card.dummy?null:{id:card.id,p};S.fl=null;const H=S.hand[p],ev=[];
- if(card.x=='bonus'){ // 서비스 패: 먹고 피 뺏고, 한 장 받아 한 번 더
-  rm(H,card);S.cap[p].push(card);S.hi=[card.id];fx('서비스!');ev.push('서비스');steal(p,ev);
-  const nx=S.deck.pop();if(nx)H.push(nx);
-  S.msg=nm(p)+': '+ev.join(' · ')+(nx?' — 한 장 받아서 한 번 더':'');sync();await sleep(700);
-  if(await scoreCheck(p))return;
-  if(S.seats.every(i=>!S.hand[i].length))return finish(-1);
-  if(!H.length)S.turn=nextTurn(p);
-  S.busy=false;sync();kick();return;
+ S.busy=true;S.hi=[];S.fl=null;const H=S.hand[p];
+ S.mv=card.dummy?null:{id:card.id,p};
+ // 이번 턴(서비스로 한 번 더 치는 것까지)에 바닥에 깔아 둔 패와 뺏을 피 수. 턴 끝에 한 번에 가져옴
+ const T=S.tb&&S.tb.p===p?S.tb:(S.tb={p,bag:[],st:0,ev:[]});
+ if(card.x=='bonus'){ // 서비스 패: 바닥에 내고, 한 장 받아 한 번 더
+  rm(H,card);S.floor.push(card);T.bag.push(card);T.st++;T.ev.push('서비스');S.hi=[card.id];snd('put');fx('서비스!');
+  S.msg=`${nm(p)}: 서비스!`;sync();await sleep(750);
+  const nx=S.deck.pop();
+  if(nx){H.push(nx);S.msg=`${nm(p)}: 서비스 — 한 장 받아서 한 번 더`;S.busy=false;sync();kick();return}
+  return endTurn(p,null,null);
  }
  let played=null;
  if(card.dummy)rm(H,card);
  else{
   const same=H.filter(c=>!c.dummy&&c.m==card.m),fl=S.floor.filter(c=>c.m==card.m);
-  if(same.length==3&&fl.length==1){
-   same.forEach(c=>{rm(H,c);S.cap[p].push(c)});rm(S.floor,fl[0]);S.cap[p].push(fl[0]);
-   S.mv={id:same[0].id,p};H.push(dum(),dum());S.shake[p]++;fx('폭탄!','bomb');ev.push('폭탄');steal(p,ev);S.hi=same.map(c=>c.id);
+  if(same.length==3&&fl.length==1){ // 폭탄: 석 장을 바닥에 내리치고 턴 끝에 넉 장 다 가져옴
+   same.forEach(c=>{rm(H,c);S.floor.push(c)});T.bag.push(...same,fl[0]);T.st++;
+   S.mv={id:same[0].id,ids:same.map(c=>c.id),p};H.push(dum(),dum());S.shake[p]++;fx('폭탄!','bomb');T.ev.push('폭탄');S.hi=same.map(c=>c.id);
   }else{
    if(same.length==3&&!S.shook[p].includes(card.m)){
     S.shook[p].push(card.m);
     const v=await decide(p,{kind:'shake',title:'흔들까요?',text:`${card.m}월 패가 석 장이에요. 흔들면 이번 판 점수가 두 배가 됩니다.`,opts:['흔들기','그냥 내기']});
-    if(v===0){S.shake[p]++;fx('흔들기!');ev.push('흔들기')}
+    if(v===0){S.shake[p]++;fx('흔들기!');T.ev.push('흔들기')}
    }
    rm(H,card);S.floor.push(card);played=card;S.hi=[card.id];snd('put');
   }
  }
- sync();await sleep(550);
+ sync();await sleep(600);
  let f=S.deck.pop();
- while(f&&f.x=='bonus'){S.cap[p].push(f);S.hi.push(f.id);S.fl=f.id;fx('서비스!');ev.push('서비스');steal(p,ev);sync();await sleep(700);f=S.deck.pop()}
- if(f){S.floor.push(f);S.hi.push(f.id);S.fl=f.id;snd('flip');sync();await sleep(650)}
+ while(f&&f.x=='bonus'){ // 더미에서 서비스: 바닥에 두고 한 장 더 뒤집기
+  S.floor.push(f);T.bag.push(f);T.st++;T.ev.push('서비스');S.hi.push(f.id);S.fl=f.id;snd('flip');fx('서비스!');sync();await sleep(800);f=S.deck.pop();
+ }
+ if(f){S.floor.push(f);S.hi.push(f.id);S.fl=f.id;snd('flip');sync();await sleep(700)}
+ return endTurn(p,played,f);
+}
+async function endTurn(p,played,f){
+ const T=S.tb,ev=T.ev,take=[...T.bag];
  if(played&&f&&f.m==played.m){
   const m1=S.floor.filter(x=>x.m==played.m&&x!==played&&x!==f);
-  if(m1.length==0){[played,f].forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});fx('쪽!');ev.push('쪽');steal(p,ev)}
+  if(m1.length==0){take.push(played,f);fx('쪽!');ev.push('쪽');T.st++}
   else if(m1.length==1){S.pp[played.m]=p;fx('뻑!');ev.push('뻑 — 석 장 묶임')}
-  else{[played,f,...m1].forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});fx('따닥!');ev.push('따닥');steal(p,ev)}
+  else{take.push(played,f,...m1);fx('따닥!');ev.push('따닥');T.st++}
  }else{
-  if(played)await grab(p,played,ev);
-  if(f)await grab(p,f,ev);
+  if(played)await pick(p,played,take,T);
+  if(f)await pick(p,f,take,T);
  }
- if(!S.floor.length&&S.deck.length){fx('싹쓸이!');ev.push('싹쓸이');steal(p,ev)}
+ if(S.floor.every(x=>take.includes(x))&&S.floor.length&&S.deck.length){fx('싹쓸이!');ev.push('싹쓸이');T.st++}
+ if(take.length||T.st)await sleep(350);
+ // 한 번에 가져오기
+ take.forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});if(take.length)snd('eat');
+ if(T.st)steal(p,ev,T.st);
+ S.tb=null;
  S.msg=nm(p)+(ev.length?': '+ev.join(' · '):'님이 쳤어요.');sync();
- // 먹은 패·피 뺏기 움직임이 끝날 때까지 잠깐
- if(ev.some(x=>x.endsWith('장 뺏기')))await sleep(950);else if(S.cap[p].length>cap0)await sleep(900);
+ if(ev.some(x=>x.endsWith('장 뺏기')))await sleep(1000);else if(take.length)await sleep(950);
  // 국진을 먹었으면 열끗/쌍피 고르기 (한 번 정하면 이번 판 끝까지)
  S.k9=S.k9||{};
  if(S.cap[p].some(c=>c.x=='ss9')&&!S.k9[p]){
@@ -722,6 +738,7 @@ function rehydrate(x){
  const h=c=>c&&c.dummy?c:ALL[c.id];
  ['deck','floor'].forEach(k=>x[k]=(x[k]||[]).map(h));
  ['hand','cap'].forEach(k=>x[k]=(x[k]||[]).map(a=>a.map(h)));
+ if(x.tb)x.tb.bag=(x.tb.bag||[]).map(h);
  x.busy=false;x.pend=null;return x;
 }
 function hostStart(name,resume){
