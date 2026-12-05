@@ -12,7 +12,7 @@
    PICTURE: 판 자체. 패는 직접 그린 SVG 화투 (달별 그림, 광 표식, 띠 리본)
    COLOUR and TYPE: 담요 초록 + 화투 뒷면 다홍 + 광 금색, Black Han Sans 제목 / Noto Sans KR 본문
    LAYOUT: 위 상대들, 가운데 바닥과 더미, 아래 내 패. 좁은 화면은 패를 줄이고 먹은 패를 겹쳐서 */
-:root{color-scheme:light dark;--felt:light-dark(#1e5c3c,#123826);--felt2:light-dark(#174a30,#0c2a1c);--ink:#f4efe1;--red:#c8202f;--gold:#f2c14e;--cream:#fbf6ea;--cw:clamp(34px,6.2vw,58px)}
+:root{color-scheme:light dark;--felt:light-dark(#1e5c3c,#123826);--felt2:light-dark(#174a30,#0c2a1c);--ink:#f4efe1;--red:#c8202f;--gold:#f2c14e;--cream:#fbf6ea;--cb:clamp(34px,6.2vw,58px);--cw:var(--cb)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;background:radial-gradient(ellipse at 50% 40%,var(--felt) 0,var(--felt2) 80%) fixed,var(--felt2)}
@@ -46,7 +46,7 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .opps.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .opps.n2 .side{grid-template-columns:minmax(0,1fr) auto;align-content:start}
 .opps.n2 .side .who{grid-column:1/-1;max-width:none;display:flex;gap:8px;justify-content:center;align-items:baseline}
-.opps.n2 .grp{--cw:calc(clamp(34px,6.2vw,58px)*.62)}
+.opps.n2 .grp{--cw:calc(var(--cb)*.62)}
 .opps.n2 .caps{gap:4px 8px}
 .opps .caps{justify-content:end} /* 상대 먹은 패도 오른쪽으로 */
 @media(max-width:600px){.opps.n2{grid-template-columns:minmax(0,1fr)}}
@@ -58,12 +58,12 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .pts small{display:block;font:700 13px "Noto Sans KR";color:var(--ink);opacity:.85}
 .caps{display:grid;grid-template-columns:auto auto auto;grid-template-areas:"g y p" "g t p";justify-content:start;gap:6px 14px;align-items:end;min-height:calc(var(--cw)*.75*1.6)}
 .g-g{grid-area:g}.g-y{grid-area:y}.g-t{grid-area:t}.g-p{grid-area:p}
-.grp{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:3px;--cw:calc(clamp(34px,6.2vw,58px)*.75)}
+.grp{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:3px;--cw:calc(var(--cb)*.75)}
 .crow{display:flex}
 .crow .card{margin-left:calc(var(--cw)*-.5)}
 .crow .card:first-child{margin-left:0}
 .grp em{font:700 12px/1.2 "Noto Sans KR";font-style:normal;opacity:.85;white-space:nowrap}
-.ohand{display:flex;justify-content:center;--cw:calc(clamp(34px,6.2vw,58px)*.6)}
+.ohand{display:flex;justify-content:center;--cw:calc(var(--cb)*.6)}
 .ohand .back{margin-left:calc(var(--cw)*-.6)}.ohand .back:first-child{margin-left:0}
 .table{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;padding:14px 10px;border:2px dashed rgba(255,255,255,.18);border-radius:18px;min-height:calc(var(--cw)*1.6*2 + 60px)}
 .deck{text-align:center;font:700 14px "Noto Sans KR"}
@@ -117,6 +117,30 @@ details p{margin:0 0 8px;break-inside:avoid}
 .card .face.svc{background:linear-gradient(160deg,#ffe28a,#e0a21b);border:calc(var(--cw)*.06) solid var(--red);border-radius:inherit;display:grid;place-content:center;text-align:center;color:#7d1019;font:400 calc(var(--cw)*.24)/1.1 "Black Han Sans",sans-serif;font-style:normal}
 .card .face.svc span{font-size:calc(var(--cw)*.36)}
 @media(max-width:600px){h1{font-size:26px}.side{grid-template-columns:minmax(0,1fr) auto}.side .who{grid-column:1/-1;max-width:none;display:flex;gap:8px;justify-content:center;align-items:baseline}.table{grid-template-columns:minmax(0,1fr)}.deck{display:flex;gap:10px;align-items:center;justify-content:center}.code{font-size:40px}}
+/* 휴대폰: 게임은 가로로 */
+#rot{display:none;position:fixed;inset:0;z-index:9;background:var(--felt2);place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px}
+#rot .ph{width:58px;height:96px;border:4px solid var(--ink);border-radius:12px;animation:turn 1.8s ease-in-out infinite}
+@keyframes turn{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rot b{font:400 26px/1.3 "Black Han Sans",sans-serif;color:var(--gold)}
+@media(orientation:portrait) and (pointer:coarse) and (max-width:820px){body[data-scr=game] #rot{display:grid}}
+@media(orientation:landscape) and (max-height:560px){
+ :root{--cb:clamp(24px,min(7.4vh,5.4vw),46px)}
+ header{padding:2px 12px;gap:4px 12px}h1{font-size:20px}.stat{font-size:13px}
+ header button{min-height:30px;padding:0 10px;font-size:13px}
+ body[data-scr=game] details{display:none}
+ main{padding:4px 8px 6px;gap:4px}#game{gap:4px!important}
+ .side{padding:3px 8px;gap:6px;border-radius:10px}
+ .who{font-size:15px}.who small{font-size:11px}.pts{font-size:22px}.pts small{font-size:11px}
+ .caps{gap:2px 8px;min-height:0}.grp{gap:1px}.grp em{font-size:10px}
+ .table{padding:4px 8px;gap:4px 10px;min-height:0;border-radius:12px}
+ .floor{gap:4px 10px}.deck{font-size:12px}
+ .msg{font-size:13px;min-height:18px}
+ .mybox{grid-template-columns:minmax(0,1fr) auto}.mybox .caps{order:0;justify-content:end}
+ .hand{gap:4px;padding:8px 0 0}
+ .hand .card:hover,.hand .card:focus-visible{transform:translateY(-6px)}
+ .bar{padding:4px 10px;font-size:14px}
+ .opps.n2 .side .who{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -174,11 +198,12 @@ details p{margin:0 0 8px;break-inside:avoid}
  </div>
 </details>
 <div class="flash" id="flash"></div>
+<div id="rot"><div class="ph"></div><b>휴대폰을 가로로 돌려 주세요</b><button class="pri" id="rotB">가로 전체 화면으로</button></div>
 <div class="modal" id="modal"><div class="box" id="box"></div></div>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='18';
+const VER='19';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -237,7 +262,7 @@ const score=(cs,p)=>{const ch=p!=null&&S&&S.k9&&S.k9[p];if(ch)return calc(cs,ch=
 /* ---------- 공통 ---------- */
 let S=null,isHost=false,mode='',code='',me=0,waiter=null,lastFx=0,timers=[],seenAt={};
 const nm=p=>S.pl[p]?S.pl[p].name:'';
-function show(id){['home','lobby','game'].forEach(s=>$(s).classList.toggle('hide',s!==id));$('leave').classList.toggle('hide',id=='home')}
+function show(id){document.body.dataset.scr=id;['home','lobby','game'].forEach(s=>$(s).classList.toggle('hide',s!==id));$('leave').classList.toggle('hide',id=='home')}
 function err(t){$('homeerr').textContent=t||''}
 function bar(t){$('bar').classList.toggle('hide',!t);$('bartxt').textContent=t||''}
 function flash(t){const f=$('flash');f.textContent=t;f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
@@ -695,6 +720,12 @@ function send(a,v){if(isHost)act(me,a,v);else if(!pub(TP+code+'/h',{t:'act',id:M
 function newRoom(name){return{ver:VER,code,phase:'lobby',pl:[{id:MYID,name,ai:false,on:true,money:0}],starter:0,carry:0,fx:{n:0},seq:0,dn:0,hand:[[]],cap:[[]],go:[0],shake:[0],floor:[],deck:[]}}
 $('addai').addEventListener('click',()=>{if(S.pl.length>=MAXP)return;const n=[1,2,3].find(k=>!S.pl.some(p=>p.name=='컴퓨터'+k));S.pl.push({id:'ai'+rid(),name:'컴퓨터'+n,ai:true,on:true,money:0});sync()});
 $('plist').addEventListener('click',e=>{const b=e.target.closest('[data-kick]');if(!b||!isHost)return;const p=S.pl[+b.dataset.kick];if(!p)return;if(!p.ai)pub(TP+code+'/c/'+p.id,{t:'full',msg:'방장이 자리를 뺐어요'});S.pl.splice(+b.dataset.kick,1);sync()});
+// 휴대폰이면 전체 화면 + 가로 고정 (안드로이드). 아이폰은 돌려 달라는 안내만
+function goLand(){if(!matchMedia('(pointer:coarse)').matches)return;const d=document.documentElement;
+ const lock=()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};
+ try{if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(lock,lock);else lock()}catch(e){}}
+$('rotB').addEventListener('click',goLand);
+['solo','create','join','start'].forEach(id=>$(id).addEventListener('click',goLand));
 $('start').addEventListener('click',()=>{if(!isHost||S.pl.length<2)return;S.starter=0;deal()});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(link());$('copy').textContent='복사했어요!'}catch(e){$('copy').textContent='아래 링크를 길게 눌러 복사하세요'}setTimeout(()=>$('copy').textContent='초대 링크 복사',2500)});
 $('solo').addEventListener('click',()=>{
