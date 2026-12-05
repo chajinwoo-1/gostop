@@ -131,7 +131,7 @@ details p{margin:0 0 8px;break-inside:avoid}
  main{padding:4px 8px 6px;gap:4px}#game{gap:4px!important}
  .side{padding:3px 8px;gap:6px;border-radius:10px}
  .who{font-size:15px}.who small{font-size:11px}.pts{font-size:22px}.pts small{font-size:11px}
- .caps{gap:2px 8px;min-height:calc(var(--cb)*.75*1.576 + 14px)}
+ .caps{grid-template-columns:repeat(4,auto);grid-template-areas:"g y t p";gap:2px 8px;min-height:calc(var(--cb)*.75*1.576 + 14px)}
  .opps.n2 .caps{min-height:calc(var(--cb)*.62*1.576 + 14px)}
  .obox{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:4px 12px}
  .obox .caps{margin-left:auto}.grp{gap:1px}.grp em{font-size:10px}
@@ -206,7 +206,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='21';
+const VER='22';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
