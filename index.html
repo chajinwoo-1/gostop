@@ -216,7 +216,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='23';
+const VER='24';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -354,7 +354,7 @@ function capsH(cs,p){
    if(row.length)rows.push(row);
   }
   const cnt=k=='p'?a.reduce((s,c)=>s+pw(c),0):a.length;
-  return `<div class="grp g-${k}">${a.length?`<em>${n} ${cnt}</em>`:''}${rows.map(r=>`<div class="crow">${r.map(c=>cardH(c)).join('')}</div>`).join('')}</div>`;
+  return `<div class="grp g-${k}">${a.length?`<em>${k=='p'&&cnt>=10?(cnt-9)+'점':n+' '+cnt}</em>`:''}${rows.map(r=>`<div class="crow">${r.map(c=>cardH(c)).join('')}</div>`).join('')}</div>`;
  }).join('');
 }
 function sideH(p,withHand){
