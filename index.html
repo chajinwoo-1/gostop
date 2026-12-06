@@ -71,6 +71,7 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .floor{display:flex;flex-wrap:wrap;gap:12px 16px;justify-content:center}
 .stack{display:flex;padding:3px;border-radius:9px;transition:background .2s}
 .stack .card+.card{margin-left:calc(var(--cw)*-.62)}
+.stack.cutc{flex-direction:column;align-items:center;gap:2px}.stack.cutc small{font:700 12px "Noto Sans KR";color:var(--gold)}
 .stack.lit{background:rgba(242,193,78,.45)}
 .msg{grid-column:1/-1;text-align:center;font-weight:700;min-height:24px;font-size:15px}
 .watch{text-align:center;font:400 22px "Black Han Sans";padding:14px;color:var(--gold)}
@@ -216,7 +217,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='24';
+const VER='25';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -371,7 +372,7 @@ function snapshot(){
  document.querySelectorAll('#game .card[data-id]').forEach(e=>{
   // 아직 시작 못 한 움직임(화면이 가려졌거나 느릴 때)은 끝난 자리로 정리해서 겹쳐 쌓이지 않게
   e.getAnimations().forEach(a=>{if(!a.currentTime||document.hidden)a.finish()});
-  const r=e.getBoundingClientRect();if(r.width)cards.set(e.dataset.id,{r,cap:!!e.closest('.caps'),owner:e.closest('.caps')&&e.closest('.side[data-p]')?.dataset.p})});
+  const r=e.getBoundingClientRect();if(r.width)cards.set(e.dataset.id,{r,cap:!!e.closest('.caps'),hand:!!e.closest('#hand'),owner:e.closest('.caps')&&e.closest('.side[data-p]')?.dataset.p})});
  document.querySelectorAll('#opps .side[data-p]').forEach(s=>{const h=s.querySelector('.ohand .back:last-child')||s.querySelector('.ohand');if(h)oh[s.dataset.p]=h.getBoundingClientRect()});
  const d=$('deckB').getBoundingClientRect();
  return{cards,oh,deck:d.width?d:null};
@@ -392,6 +393,8 @@ function animateCards(snap){
    else if(S.mv&&(String(S.mv.id)===id||(S.mv.ids||[]).map(String).includes(id))&&snap.oh[S.mv.p]){from=snap.oh[S.mv.p];kind='play'}         // 상대가 패 내기
    else return;
   }
+  if(kind=='move'&&was&&!was.cap&&e.closest('#hand')&&was.hand)return;
+  if(kind=='move'&&was&&was.cap&&e.closest('.caps')&&e.closest('.side[data-p]')?.dataset.p===was.owner)return;
   const dx=from.left-r.left,dy=from.top-r.top,s=from.width/r.width;
   if(Math.abs(dx)<2&&Math.abs(dy)<2&&Math.abs(s-1)<.03)return;
   const owner=e.closest('.caps')&&e.closest('.side[data-p]')?.dataset.p;
@@ -431,6 +434,10 @@ function render(){
  if(!S){show('home');return}
  $('rinfo').innerHTML=mode=='online'?`방 <strong>${esc(code)}</strong>`:'연습';
  if(S.phase=='lobby'){renderLobby();return}
+ if(S.phase=='cut'){
+  show('game');$('opps').innerHTML='';$('mine').innerHTML='';$('deckB').style.visibility='hidden';$('deckN').textContent='';
+  $('floor').innerHTML=S.cut.map(x=>`<div class="stack cutc">${x.c?cardH(x.c)+`<small>${esc(nm(x.p))}</small>`:'<div class="back"></div>'}</div>`).join('');
+  $('msg').textContent=S.msg||'';fit();renderModal();if(S.fx&&S.fx.n>lastFx){lastFx=S.fx.n;flash(S.fx.t)}return}
  const snap=snapshot();
  show('game');
  const seats=S.seats||S.pl.map((_,i)=>i),playing=seats.includes(me);
@@ -482,7 +489,7 @@ function renderModal(){
  let key='',html='';
  if(S.pend&&S.pend.p===me&&S.pend.title){
   key='p'+S.pend.k;modalType='pick';const q=S.pend;
-  html=`<h2>${esc(q.title)}</h2><p>${esc(q.text)}</p>`+(q.show?`<div class="cards show">${q.show.map(c=>cardH(c)).join('')}</div>`:'')+(q.cards?`<div class="cards">${q.cards.map((c,i)=>`<button data-a="${i}" aria-label="${esc(label(real(c)))}">${cardH(c)}</button>`).join('')}</div>`:'')+
+  html=`<h2>${esc(q.title)}</h2><p>${esc(q.text)}</p>`+(q.show?`<div class="cards show">${q.show.map(c=>cardH(c)).join('')}</div>`:'')+(q.backs?`<div class="cards" style="flex-wrap:wrap">${q.backs.map(i=>`<button data-a="${i}" aria-label="엎어 둔 패 ${i+1}"><div class="back"></div></button>`).join('')}</div>`:'')+(q.cards?`<div class="cards">${q.cards.map((c,i)=>`<button data-a="${i}" aria-label="${esc(label(real(c)))}">${cardH(c)}</button>`).join('')}</div>`:'')+
    (q.opts?`<div class="btns">${q.opts.map((o,i)=>`<button data-a="${i}" class="${i==0?'pri':''}">${esc(o)}</button>`).join('')}</div>`:'');
  }else if(S.phase=='over'&&S.res){
   key='r'+S.res.k;modalType='next';const r=S.res;
@@ -517,7 +524,7 @@ function sync(){
  if(!S)return;
  S.seq=(S.seq||0)+1;S.dk=S.deck.length;
  if(mode=='online'){
-  if(!S.busy&&!S.pend&&S.phase!=='sell')ss.set('gs_h_'+code,JSON.stringify(S));
+  if(!S.busy&&!S.pend&&S.phase!=='sell'&&S.phase!=='cut')ss.set('gs_h_'+code,JSON.stringify(S));
   S.pl.forEach((p,i)=>{if(i>0&&!p.ai&&p.on!==false)sendState(i)});
  }
  render();
@@ -538,6 +545,7 @@ function decide(p,q){
 }
 function aiDecide(p,q){
  if(q.kind=='shake')return 0;
+ if(q.kind=='cut')return q.backs[Math.random()*q.backs.length|0];
  if(q.kind=='k9'){const a=calc(S.cap[p],false),b=calc(S.cap[p],true);return b.s>a.s?1:a.s>b.s?0:(a.ny>=4?0:1)}
  if(q.kind=='choose'){let b=0;q.cards.forEach((c,i)=>{if(val(c)>val(q.cards[b]))b=i});return b}
  if(q.kind=='sell'){const v=S.hand[p].reduce((a,c)=>a+val(c),0);return v<17?0:1}
@@ -585,6 +593,26 @@ async function runSell(){
  S.msg=forced?`앞사람이 다 쳐서 ${nm(seller)}님은 광 못 팔고 이번 판 빠져요.`:g?`${nm(seller)}님이 광 ${g}장 팔고 구경해요 (+${g*300}원).`:`${nm(seller)}님은 광 없이 쉬면서 구경해요.`;
  fx(forced?'빠짐':'광 팔기');sync();kick();
 }
+let cutPool=[];
+async function cutStarter(){
+ // 서로 다른 달 8장(서비스는 한 장까지)을 엎어 놓고, 방장부터 차례로 한 장씩
+ const seen=new Set();cutPool=[];
+ for(const c of shuffle(ALL.slice())){if(seen.has(c.m))continue;seen.add(c.m);cutPool.push(c);if(cutPool.length==8)break}
+ const n=S.pl.length;
+ S={...S,phase:'cut',cut:cutPool.map(()=>({})),busy:true,pend:null,res:null,msg:'선 정하기: 엎어 놓은 패를 한 장씩 골라요. 높은 월이 선, 서비스 패는 무조건 선!'};
+ snd('deal');sync();await sleep(700);
+ for(let p=0;p<n;p++){
+  const left=S.cut.map((x,i)=>x.c?-1:i).filter(i=>i>=0);
+  S.msg=`선 정하기: ${nm(p)}님이 고르는 중…`;sync();
+  let i=await decide(p,{kind:'cut',title:'선 정하기',text:'엎어 놓은 패 중 한 장을 고르세요. 높은 월이 선이고, 서비스 패는 무조건 선이에요.',backs:left});
+  if(!left.includes(i))i=left[0];
+  S.cut[i]={c:cutPool[i],p};S.fl=cutPool[i].id;snd('flip');
+  S.msg=`${nm(p)}님: ${cutPool[i].m==13?'서비스 패!':cutPool[i].m+'월'}`;sync();await sleep(800);
+ }
+ const w=S.cut.filter(x=>x.c).sort((a,b)=>b.c.m-a.c.m)[0];
+ S.fl=null;S.msg=`${nm(w.p)}님이 ${w.c.m==13?'서비스 패를':w.c.m+'월을'} 뽑아 선이에요.`;fx(nm(w.p)+' 선');sync();await sleep(1800);
+ S.starter=w.p;delete S.cut;deal();
+}
 function kick(){if(S.phase=='play'&&S.pl[S.turn].ai){S.busy=true;sync();setTimeout(aiTurn,800)}}
 // 다른 사람 모두에게서 피를 k장씩 (낮은 피부터)
 function steal(p,ev,k=1){
@@ -620,8 +648,9 @@ async function doTurn(p,card){
  // 이번 턴(서비스로 한 번 더 치는 것까지)에 바닥에 깔아 둔 패와 뺏을 피 수. 턴 끝에 한 번에 가져옴
  const T=S.tb&&S.tb.p===p?S.tb:(S.tb={p,bag:[],st:0,ev:[]});
  if(card.x=='bonus'){ // 서비스 패: 바닥에 내고, 한 장 받아 한 번 더
-  rm(H,card);S.floor.push(card);T.bag.push(card);T.st++;T.ev.push('서비스');S.hi=[card.id];snd('put');fx('서비스!');
-  S.msg=`${nm(p)}: 서비스!`;sync();await sleep(750);
+  rm(H,card);S.cap[p].push(card);S.hi=[];snd('put');fx('서비스!');
+  const sev=[];steal(p,sev,1);
+  S.msg=`${nm(p)}: 서비스!${sev.length?' '+sev.join(' · '):''}`;sync();await sleep(1000);
   const nx=S.deck.pop();
   if(nx){H.push(nx);S.msg=`${nm(p)}: 서비스 — 한 장 받아서 한 번 더`;S.busy=false;sync();kick();return}
   return endTurn(p,null,null);
@@ -748,7 +777,7 @@ function goLand(){if(!matchMedia('(pointer:coarse)').matches)return;const d=docu
  try{if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(lock,lock);else lock()}catch(e){}}
 $('rotB').addEventListener('click',goLand);
 ['solo','create','join','start'].forEach(id=>$(id).addEventListener('click',goLand));
-$('start').addEventListener('click',()=>{if(!isHost||S.pl.length<2)return;S.starter=0;deal()});
+$('start').addEventListener('click',()=>{if(!isHost||S.pl.length<2)return;cutStarter()});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(link());$('copy').textContent='복사했어요!'}catch(e){$('copy').textContent='아래 링크를 길게 눌러 복사하세요'}setTimeout(()=>$('copy').textContent='초대 링크 복사',2500)});
 $('solo').addEventListener('click',()=>{
  const n=$('myname').value.trim()||'나';store.set('gsName',n);
