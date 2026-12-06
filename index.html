@@ -87,8 +87,8 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .hand .card.bomb::after{content:'폭탄';position:absolute;left:50%;top:3px;transform:translateX(-50%);background:var(--red);color:#fff;font:700 11px/1.4 'Noto Sans KR',sans-serif;padding:0 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .hand .card.shk{box-shadow:0 0 0 3px #5aa9ff,0 0 12px 3px rgba(90,169,255,.6)}
 .hand .card.shk::after{content:'흔들기';position:absolute;left:50%;top:3px;transform:translateX(-50%);background:#2457b8;color:#fff;font:700 11px/1.4 'Noto Sans KR',sans-serif;padding:0 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5)}
-.hand .card:hover,.hand .card:focus-visible{transform:translateY(-12px);outline:none}
-.hand.off .card{cursor:default;filter:brightness(.82);transform:none}
+@media(hover:hover){.hand .card:hover{transform:translateY(-12px)}}.hand .card:focus-visible{transform:translateY(-12px);outline:none}
+.hand.off .card{cursor:default;filter:brightness(.82);transform:none!important}
 .card,.back{width:var(--cw);height:calc(var(--cw)*1.576);border-radius:calc(var(--cw)*.08);flex:none;position:relative;box-shadow:0 2px 4px rgba(0,0,0,.45)}
 .card{background:#fff;overflow:hidden}
 .card .face{position:absolute;inset:0;background:url(hwatu.webp) no-repeat;background-size:884.746% 632.258%}
@@ -153,7 +153,8 @@ details p{margin:0 0 8px;break-inside:avoid}
  .msg{font-size:13px;min-height:18px}
  .mybox{grid-template-columns:minmax(0,1fr);gap:4px}.mybox .caps{order:-1}
  .mybox .hand{--cw:calc(var(--cb)*1.25);gap:6px;padding:10px 0 0;flex-wrap:nowrap;justify-content:flex-start}
- .hand .card:hover,.hand .card:focus-visible{transform:translateY(-6px)}
+ @media(hover:hover){.hand .card:hover{transform:translateY(-6px)}}.hand .card:focus-visible{transform:translateY(-6px)}
+ .hand.off .card{transform:none!important}
  .bar{padding:4px 10px;font-size:14px}
 }
 </style>
@@ -218,7 +219,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='26';
+const VER='27';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
