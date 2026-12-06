@@ -71,7 +71,8 @@ main{max-width:1240px;margin:0 auto;padding:10px max(2vw,8px) 20px;display:grid;
 .floor{display:flex;flex-wrap:wrap;gap:12px 16px;justify-content:center}
 .stack{display:flex;padding:3px;border-radius:9px;transition:background .2s}
 .stack .card+.card{margin-left:calc(var(--cw)*-.62)}
-.stack.cutc{flex-direction:column;align-items:center;gap:2px}.stack.cutc small{font:700 12px "Noto Sans KR";color:var(--gold)}
+.stack.cutc{flex-direction:column;align-items:center;gap:2px}.back.pickme{cursor:pointer;box-shadow:0 0 0 3px var(--gold),0 0 14px 3px rgba(242,193,78,.6);transition:transform .15s}.back.pickme:hover,.back.pickme:focus-visible{transform:translateY(-8px);outline:none}
+.stack.cutc small{font:700 12px "Noto Sans KR";color:var(--gold)}
 .stack.lit{background:rgba(242,193,78,.45)}
 .msg{grid-column:1/-1;text-align:center;font-weight:700;min-height:24px;font-size:15px}
 .watch{text-align:center;font:400 22px "Black Han Sans";padding:14px;color:var(--gold)}
@@ -217,7 +218,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='25';
+const VER='26';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -436,8 +437,9 @@ function render(){
  if(S.phase=='lobby'){renderLobby();return}
  if(S.phase=='cut'){
   show('game');$('opps').innerHTML='';$('mine').innerHTML='';$('deckB').style.visibility='hidden';$('deckN').textContent='';
-  $('floor').innerHTML=S.cut.map(x=>`<div class="stack cutc">${x.c?cardH(x.c)+`<small>${esc(nm(x.p))}</small>`:'<div class="back"></div>'}</div>`).join('');
-  $('msg').textContent=S.msg||'';fit();renderModal();if(S.fx&&S.fx.n>lastFx){lastFx=S.fx.n;flash(S.fx.t)}return}
+  const mine=S.pend&&S.pend.p===me&&S.pend.backs;
+  $('floor').innerHTML=S.cut.map((x,i)=>`<div class="stack cutc">${x.c?cardH(x.c)+`<small>${esc(nm(x.p))}</small>`:`<div class="back${mine&&S.pend.backs.includes(i)?' pickme" role="button" tabindex="0" data-cut="'+i:''}"></div>`}</div>`).join('');
+  $('msg').textContent=mine?'선 정하기: 바닥에 엎어 둔 패 중 한 장을 누르세요. 높은 월이 선, 서비스 패는 무조건 선!':S.msg||'';fit();renderModal();if(S.fx&&S.fx.n>lastFx){lastFx=S.fx.n;flash(S.fx.t)}return}
  const snap=snapshot();
  show('game');
  const seats=S.seats||S.pl.map((_,i)=>i),playing=seats.includes(me);
@@ -508,6 +510,8 @@ $('box').addEventListener('click',e=>{
  $('modal').classList.remove('on');
  if(modalType=='pick')send('pick',+b.dataset.a);else if(modalType=='next')send('next');
 });
+$('floor').addEventListener('click',e=>{const b=e.target.closest('[data-cut]');if(b&&S&&S.phase=='cut')send('pick',+b.dataset.cut)});
+$('floor').addEventListener('keydown',e=>{const b=e.target.closest('[data-cut]');if(b&&(e.key=='Enter'||e.key==' ')){e.preventDefault();send('pick',+b.dataset.cut)}});
 function pickEl(el){if(!el||!S||S.phase!=='play'||S.turn!==me||S.busy)return;send('play',el.dataset.id)}
 $('mine').addEventListener('click',e=>pickEl(e.target.closest('.hand .card')));
 $('mine').addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){const el=e.target.closest('.hand .card');if(el){e.preventDefault();pickEl(el)}}});
@@ -603,8 +607,8 @@ async function cutStarter(){
  snd('deal');sync();await sleep(700);
  for(let p=0;p<n;p++){
   const left=S.cut.map((x,i)=>x.c?-1:i).filter(i=>i>=0);
-  S.msg=`선 정하기: ${nm(p)}님이 고르는 중…`;sync();
-  let i=await decide(p,{kind:'cut',title:'선 정하기',text:'엎어 놓은 패 중 한 장을 고르세요. 높은 월이 선이고, 서비스 패는 무조건 선이에요.',backs:left});
+  S.msg=`선 정하기: ${nm(p)}님이 바닥 패를 고르는 중…`;
+  let i=await decide(p,{kind:'cut',backs:left});
   if(!left.includes(i))i=left[0];
   S.cut[i]={c:cutPool[i],p};S.fl=cutPool[i].id;snd('flip');
   S.msg=`${nm(p)}님: ${cutPool[i].m==13?'서비스 패!':cutPool[i].m+'월'}`;sync();await sleep(800);
