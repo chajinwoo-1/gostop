@@ -207,7 +207,7 @@ details p{margin:0 0 8px;break-inside:avoid}
   <p><b>열끗</b> — 5장 1점, 한 장마다 +1. 고도리(2·4·8월 새) 5점. 9월 국진은 먹을 때 열끗으로 쓸지 쌍피로 쓸지 고릅니다.</p>
   <p><b>띠</b> — 5장 1점, 한 장마다 +1. 홍단·청단·초단 각 3점.</p>
   <p><b>피</b> — 10장 1점, 한 장마다 +1. 쌍피는 2장.</p>
-  <p><b>특수</b> — 쪽·따닥·싹쓸이·뻑 먹기·폭탄은 다른 사람 모두에게서 피 1장씩. 뻑은 석 장이 바닥에 묶이고, 내가 싼 뻑을 내가 먹으면 자뻑이라 피 2장씩 뺏어 옵니다.</p>
+  <p><b>특수</b> — 쪽·따닥·싹쓸이·뻑 먹기·폭탄은 다른 사람 모두에게서 피 1장씩. 뻑은 석 장이 바닥에 묶이고, 내가 싼 뻑을 내가 먹으면 자뻑이라 피 2장씩 뺏어 옵니다. 맞고에서 첫 턴에 뻑하면 첫뻑 700원, 둘째 턴도 이어서 뻑하면 연뻑 1,400원, 셋째 턴까지 이어지면 삼연뻑 2,100원을 그 자리에서 받아요.</p>
   <p><b>서비스 패</b> — 3장(모두 2피). 손에서 내면 먹고 피 1장씩 뺏은 뒤 더미에서 한 장 받아 한 번 더 칩니다. 더미에서 뒤집혀도 먹고 피 1장씩 뺏은 뒤 한 장 더 뒤집어요. 처음 바닥에 깔리면 선이 가져갑니다.</p>
   <p><b>고</b> — 1고 +1, 2고 +2, 3고부터 ×2씩. 고 하고 지면 고박: 맞고는 ×2, 3명이면 진 사람 몫을 혼자 냅니다.</p>
   <p><b>배수</b> — 흔들기·폭탄 ×2, 피박 ×2(맞고 피 7장 이하, 3명 5장 이하), 광박(광 0장) ×2, 멍박(이긴 사람 열끗 7장↑) ×2. 나가리 뒤 판은 ×2. 1점 = 100원.</p>
@@ -219,7 +219,7 @@ details p{margin:0 0 8px;break-inside:avoid}
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
-const VER='27';
+const VER='28';
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],TP='gostop-cjw/v1/',MAXP=4;
 const DEF=[null,
  [['g'],['t','hong'],['p'],['p']],[['y','bird'],['t','hong'],['p'],['p']],[['g'],['t','hong'],['p'],['p']],
@@ -686,16 +686,22 @@ async function doTurn(p,card){
 }
 async function endTurn(p,played,f){
  const T=S.tb,ev=T.ev,take=[...T.bag];
+ S.tn=S.tn||{};S.pk=S.pk||{};const tn=(S.tn[p]=(S.tn[p]||0)+1);let puck=false;
  if(played&&f&&f.m==played.m){
   const m1=S.floor.filter(x=>x.m==played.m&&x!==played&&x!==f);
   if(m1.length==0){take.push(played,f);fx('쪽!');ev.push('쪽');T.st++}
-  else if(m1.length==1){S.pp[played.m]=p;fx('뻑!');ev.push('뻑 — 석 장 묶임')}
+  else if(m1.length==1){S.pp[played.m]=p;fx('뻑!');ev.push('뻑 — 석 장 묶임');puck=true}
   else{take.push(played,f,...m1);fx('따닥!');ev.push('따닥');T.st++}
  }else{
   if(played)await pick(p,played,take,T);
   if(f)await pick(p,f,take,T);
  }
  if(S.floor.every(x=>take.includes(x))&&S.floor.length&&S.deck.length){fx('싹쓸이!');ev.push('싹쓸이');T.st++}
+ // 맞고: 첫 턴부터 이어지는 뻑은 그 자리에서 돈 — 첫뻑 700원, 연뻑 1400원, 삼연뻑 2100원
+ if(puck&&S.seats.length==2&&(S.pk[p]||0)==tn-1&&tn<=3){
+  S.pk[p]=tn;const amt=700*tn,o=S.seats.find(i=>i!==p),nmk=['첫뻑','연뻑','삼연뻑'][tn-1];
+  S.pl[o].money-=amt;S.pl[p].money+=amt;fx(nmk+'!');ev.push(`${nmk} +${amt.toLocaleString('ko-KR')}원`);
+ }
  if(take.length||T.st)await sleep(350);
  // 한 번에 가져오기
  take.forEach(x=>{rm(S.floor,x);S.cap[p].push(x)});if(take.length)snd('eat');
